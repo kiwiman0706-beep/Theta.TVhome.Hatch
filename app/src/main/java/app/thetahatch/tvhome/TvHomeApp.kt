@@ -1,5 +1,6 @@
 package app.thetahatch.tvhome
 
+import app.thetahatch.tvhome.link.Remote
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +12,7 @@ import app.thetahatch.tvhome.hub.UpdateWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class TvHomeApp : Application(), Configuration.Provider {
     lateinit var store: Store
@@ -39,6 +41,12 @@ class TvHomeApp : Application(), Configuration.Provider {
         UpdateWorker.schedule(this)
         runCatching { app.thetahatch.tvhome.data.NetStatus.start(this) }
         runCatching { app.thetahatch.tvhome.media.NowPlaying.start(this) }
+        // スマホのリモコン：ネットが変わるたびに、LAN の IP で開き直す（重い処理はしない）
+        scope.launch {
+            app.thetahatch.tvhome.data.NetStatus.state.collect { n ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Remote.ensure(this@TvHomeApp) } }
+            }
+        }
     }
 
     /** 設定が外（ADB・ほかのアプリ）から変わった。 */

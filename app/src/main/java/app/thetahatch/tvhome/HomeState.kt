@@ -62,6 +62,10 @@ class HomeState(private val app: TvHomeApp) {
     val askOpen = MutableStateFlow("search" to true)
     /** 決定の長押しのたびに増える（きく の画面にいるときも、もう一度 声を聞く）。 */
     val voiceTick = MutableStateFlow(0)
+    /** スマホのリモコンから：きく に聞くこと（AskScreen が受けて消す）。 */
+    val askQuery = MutableStateFlow<String?>(null)
+    /** スマホのリモコンから：開いている入力欄に入れる文字（TextPrompt が受けて消す）。 */
+    val remoteText = MutableStateFlow<String?>(null)
 
     /** 索引（さいきん ついか・さがす）。 */
     val indexes: Map<Kind, NasIndex> by lazy { Kind.entries.associateWith { NasIndex(app, it) } }

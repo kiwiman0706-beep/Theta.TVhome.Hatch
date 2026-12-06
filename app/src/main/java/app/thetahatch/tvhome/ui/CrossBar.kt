@@ -1,5 +1,7 @@
 package app.thetahatch.tvhome.ui
 
+import app.thetahatch.tvhome.link.Remote
+import app.thetahatch.tvhome.link.Qr
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -395,6 +397,16 @@ private fun TopRight(now: ZonedDateTime, forecast: Forecast?, net: NetInfo, modi
             NetLine(net.kind != "none", when (net.kind) { "wifi" -> "Wi-Fi"; "ethernet" -> "LAN"; "none" -> "オフライン"; else -> net.kind }, if (net.kind == "wifi") net.bars else -1)
             NetLine(net.online, if (net.online) "ネット" else "ネット ×")
             NetLine(net.vpn, "Tailscale")
+        }
+        // スマホの リモコン：小さな QR（読むとリモコンのページ）
+        val url by Remote.url.collectAsState()
+        url?.let { u ->
+            val qr = remember(u) { Qr.bitmap(u, 160).asImageBitmap() }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.alpha(if (hidden) 0f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(qr, "スマホの リモコン", Modifier.size(52.dp).clip(RoundedCornerShape(4.dp)))
+                T("📱 リモコン", size = 7.sp, color = p.muted)
+            }
         }
     }
 }

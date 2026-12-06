@@ -1,5 +1,7 @@
 package app.thetahatch.tvhome.ui
 
+import app.thetahatch.tvhome.link.Remote
+import app.thetahatch.tvhome.link.RemoteAccess
 import app.thetahatch.tvhome.nas.Kind
 import app.thetahatch.tvhome.link.PhoneInput
 import app.thetahatch.tvhome.link.Qr
@@ -36,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -160,6 +163,25 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
 
         item { SectionTitle("スマホで いれる") }
         item { RowButton("📱 スマホで まとめて いれる", null, focusRequester = null, onClick = { app.state.phoneInput("all") }, note = "テレビに QR コードを 出します。スマホで 読んで、NAS・Gemini の せっていを 貼り付けて おくる（家の LAN の中だけ・5 分）") }
+
+        item { SectionTitle("スマホの リモコン") }
+        item {
+            val rurl by Remote.url.collectAsState()
+            val on = Remote.enabled(app).also { tick }
+            RowButton("📱 スマホの リモコン", if (on) "つかう" else "とめている", onClick = {
+                s.put("remote.off", if (on) "1" else "0"); changed()
+                scope.launch(Dispatchers.IO) { Remote.ensure(app) }
+            }, note = if (on) (rurl?.substringBefore("?")?.let { "ホームの 右上の QR を スマホで 読む（$it・家の Wi-Fi の中だけ）" } ?: "LAN に つながると うごきます") else "とめている あいだは QR も 出ません")
+        }
+        item {
+            RowButton("🔑 リモコンの あいことばを かえる", null, onClick = {
+                Remote.newToken(app); app.toast("かえました。スマホで QR を 読みなおしてね")
+            }, note = "いままで 読んだ スマホは つかえなく なります")
+        }
+        item {
+            val acc = RemoteAccess.instance != null
+            T(if (acc) "ユーザー補助：はいっています（ほかの アプリの 上でも ホーム・もどる）" else "ユーザー補助：まだ（ほかの アプリの 上で ホーム・もどる を つかうときは ADB で いれる。docs/ADB.md §5.6）", size = 16.sp, color = p.muted, lines = 2)
+        }
 
         item { SectionTitle("NAS（おんがく・えいが・ほん）") }
         item { RowButton("📱 NAS の せっていを スマホで いれる", null, onClick = { app.state.phoneInput("nas") }) }
@@ -336,6 +358,10 @@ fun TextPrompt(title: String, initial: String, secret: Boolean, onDone: (String)
     val p = LocalPalette.current
     var text by remember { mutableStateOf(initial) }
     val field = remember { FocusRequester() }
+    // スマホのリモコンから送った文字
+    val app = LocalContext.current.applicationContext as app.thetahatch.tvhome.TvHomeApp
+    val remote by app.state.remoteText.collectAsState()
+    LaunchedEffect(remote) { remote?.let { text = it; app.state.remoteText.value = null } }
     LaunchedEffect(Unit) { delay(100); runCatching { field.requestFocus() } }
     Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
         Column(Modifier.width(640.dp).background(p.panel).border(2.dp, p.accent).padding(24.dp)) {

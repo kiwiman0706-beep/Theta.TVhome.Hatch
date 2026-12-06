@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        front = this
         if (rescued) return
         (application as TvHomeApp).state.onShown()
         // ③ 8 秒ふつうに動いたら「無事」
@@ -194,6 +195,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (front === this) front = null
         voiceHandler.removeCallbacks(fireVoice)
         UpdateHub.foreground = false
     }
@@ -205,6 +207,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SCREEN = "screen"
+        /** いま前に出ている TVhome（スマホのリモコンがキーを渡す先）。 */
+        @Volatile var front: MainActivity? = null
         const val LONG_PRESS_MS = 700L
         /** 番号を入れている途中などは、長押しで声にしない。 */
         val NO_VOICE = setOf("rescue-pin")

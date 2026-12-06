@@ -140,6 +140,25 @@ Gemini の API キー（秘密。同じくファイルで）：`--es key gemini.
 adb shell cmd notification allow_listener app.thetahatch.tvhome/app.thetahatch.tvhome.media.MediaListener
 ```
 
+## 5.6 スマホの リモコンのユーザー補助（任意、0.14.0〜）
+
+ほかのアプリの上でも、スマホから「ホーム」「もどる」を使うとき（Android 13 からは十字・決定も）。画面の中身は読まない。
+テレビにユーザー補助の設定画面が無いことがあるので ADB で入れる。**先に今の値を控える**（ほかのサービスが入っていたら消さない）。
+
+```
+adb shell settings get secure enabled_accessibility_services
+```
+
+空（null）なら：
+
+```
+adb shell settings put secure enabled_accessibility_services app.thetahatch.tvhome/app.thetahatch.tvhome.link.RemoteAccess
+adb shell settings put secure accessibility_enabled 1
+```
+
+何か入っていたら、`:` でつないで足す（`<今の値>:app.thetahatch.tvhome/app.thetahatch.tvhome.link.RemoteAccess`）。
+戻すとき：控えた値に戻す（空だったなら `settings delete secure enabled_accessibility_services`）。TVhome のせってい →「スマホの リモコン」の下に「はいっています」と出る。
+
 ## 6. 既定のホームにする（様子を見てから）
 
 **純正のホームが高い優先度で HOME を受けている機種では、既定にしてもホームボタンで純正が開く**（R4-SH：`com.google.android.tvlauncher` の priority=2。docs/device/R4-SH.md）。そのときは純正を無効化しない（文鎮を避ける）。TVhome はアプリの一覧から開いて使う。確かめ方：

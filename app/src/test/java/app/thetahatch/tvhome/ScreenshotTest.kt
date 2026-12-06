@@ -94,7 +94,10 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("../docs/screenshots/$name.png")
     }
 
-    @org.junit.Before fun clearPlaying() = NowPlaying.setForTest(null)
+    @org.junit.Before fun clearPlaying() {
+        NowPlaying.setForTest(null)
+        app.thetahatch.tvhome.link.Remote.setForTest("http://192.168.1.20:8737/?t=0123456789abcdef01")
+    }
 
     @Test fun homeDark() = shot("dark", "home-dark")
     @Test fun homePop() = shot("pop", "home-pop")

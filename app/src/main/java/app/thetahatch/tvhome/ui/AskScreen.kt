@@ -139,6 +139,8 @@ fun AskScreen(app: TvHomeApp, mode: String, voiceFirst: Boolean) {
         }
     }
     val voiceTick by app.state.voiceTick.collectAsState()
+    val remoteQ by app.state.askQuery.collectAsState()
+    LaunchedEffect(remoteQ) { remoteQ?.let { q -> app.state.askQuery.value = null; asking = false; send(q) } }
     LaunchedEffect(mode, voiceTick) {
         if (voiceFirst) { if (canVoice) runCatching { voice.launch(voiceIntent) } else asking = true }
         delay(150); runCatching { first.requestFocus() }

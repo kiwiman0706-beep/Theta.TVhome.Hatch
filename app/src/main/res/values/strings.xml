@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Theta TVhome Hatch</string>
+    <string name="remote_access_desc">スマホの リモコンで、ほかの アプリの 上でも ホーム・もどる を つかう（画面の 中身は 読みません）</string>
 </resources>
