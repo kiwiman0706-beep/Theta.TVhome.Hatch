@@ -85,7 +85,7 @@ private val SIDE = 48.dp
 private val BAR_TOP = 84.dp        // 横の帯（まとまり）の上
 private val CAT_W = 95.dp          // まとまりの間
 private val SEL_X = 150.dp         // 選んでいるまとまりの真ん中
-private val ITEMS_TOP = 169.dp     // 中身のはじまり
+private val ITEMS_TOP = 180.dp     // 中身のはじまり
 private val ROW = 39.dp
 private val ROW_ON = 62.dp
 private val STRIP_H = 107.dp       // 下の 2 週間の帯
@@ -241,17 +241,25 @@ fun CrossBarLayout(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> U
                         .clickable(remember { MutableInteractionSource() }, null) { cat = i; inGrid = false; lastKey = System.currentTimeMillis() },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val s = if (sel0) 52.dp else 42.dp
-                    Box(
-                        Modifier.size(s).clip(RoundedCornerShape(if (sel0) 13.dp else 12.dp)).background(if (sel0) col else col.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center,
-                    ) { T(c.icon, size = if (sel0) 27.sp else 21.sp) }
+                    val s = if (sel0) 46.dp else 38.dp
+                    val shape = cardShape(p, if (sel0) 12.dp else 11.dp)
+                    // 絵の大きさが変わっても、下の文字の高さはそろえる
+                    Box(Modifier.height(46.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.size(s).agencyFrame(p, shape, glow = sel0, strong = sel0).clip(shape)
+                                .background(if (p.agency) (if (sel0) p.raised else p.panel.copy(alpha = 0.7f)) else if (sel0) col else col.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) { T(c.icon, size = if (sel0) 24.sp else 19.sp) }
+                    }
                     Spacer(Modifier.height(4.dp))
-                    T(c.label, size = if (sel0) 14.sp else 12.sp, weight = if (sel0) FontWeight.Bold else FontWeight.Normal, color = if (sel0) p.fg else p.muted)
+                    // 見出し：英字を大きく、上に小さくふりがなのように（子どもはひらがなで読める）
+                    T(c.label, size = if (sel0) 9.sp else 8.sp, color = if (sel0) p.accent else p.faint, weight = FontWeight.Medium)
+                    T(c.en, size = if (sel0) 17.sp else 13.sp, font = headFont(), weight = if (sel0) FontWeight.Normal else FontWeight.Light,
+                        color = if (sel0) (if (p.agency) p.accent else p.fg) else p.muted, spacing = if (sel0) 1.5.sp else 1.sp)
                 }
             }
             Box(
-                Modifier.offset(y = BAR_TOP + 74.dp).padding(horizontal = SIDE).fillMaxWidth().height(1.dp)
+                Modifier.offset(y = BAR_TOP + 88.dp).padding(horizontal = SIDE).fillMaxWidth().height(1.dp)
                     .background(Brush.horizontalGradient(listOf(p.accent, p.line, Color.Transparent))).alpha(0.6f),
             )
         }
@@ -309,6 +317,19 @@ private fun Backdrop(safe: Boolean) {
     val hour = remember { ZonedDateTime.now().hour }
     val tint = when (hour) { in 5..9 -> Color(0xFF3A7BD5); in 10..15 -> p.accent; in 16..18 -> Color(0xFFE0703A); else -> Color(0xFF3A2C7A) }
     val t = if (safe) 0.5f else rememberInfiniteTransition(label = "drift").animateFloat(0f, 1f, infiniteRepeatable(tween(30000, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "t").value
+    if (p.backdrop == "velvet") {
+        // AURUM：紺のベルベットの壁紙（Home.Hatch と同じ）に、ゆっくり動く青い光と金のかすかな光
+        Box(Modifier.fillMaxSize()) {
+            Image(androidx.compose.ui.res.painterResource(app.thetahatch.tvhome.R.drawable.velvet_aurum), null, Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(-0.4f, 0f))
+            Box(Modifier.fillMaxSize().drawBehind {
+                val c = Offset(size.width * (0.62f - 0.08f * t), size.height * (0.42f + 0.06f * t))
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF2456A8).copy(alpha = 0.22f), Color.Transparent), center = c, radius = size.width * 0.45f), radius = size.width * 0.45f, center = c)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF020814).copy(alpha = 0.55f)), startY = size.height * 0.55f))
+            })
+        }
+        return
+    }
     Box(
         Modifier.fillMaxSize()
             .background(Brush.radialGradient(listOf(lerp(p.bg, tint, 0.16f), p.bg), center = Offset(260f, 0f), radius = 2400f))
@@ -406,9 +427,11 @@ private fun ItemRow(it: Item, sel: Boolean, i: Int, n: Int, col: Color, before: 
             .padding(start = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val shape = cardShape(p, if (sel) 13.dp else 8.dp)
         Box(
-            Modifier.size(box).clip(RoundedCornerShape(if (sel) 13.dp else 8.dp)).background(if (sel) col.copy(alpha = 0.26f) else p.panel)
-                .border(if (sel) 1.5.dp else 0.dp, if (sel) p.accent else Color.Transparent, RoundedCornerShape(if (sel) 13.dp else 8.dp)),
+            Modifier.size(box).let { m -> if (p.agency) m.agencyFrame(p, shape, glow = sel, strong = sel) else m }.clip(shape)
+                .background(if (p.agency) (if (sel) p.raised else p.panel) else if (sel) col.copy(alpha = 0.26f) else p.panel)
+                .border(if (sel && !p.agency) 1.5.dp else 0.dp, if (sel && !p.agency) p.accent else Color.Transparent, shape),
             contentAlignment = Alignment.Center,
         ) {
             val a = it.app

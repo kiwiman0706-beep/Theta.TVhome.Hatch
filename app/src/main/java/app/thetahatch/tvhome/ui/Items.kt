@@ -25,7 +25,15 @@ data class Item(
     val onMenu: (() -> Unit)? = null,
 )
 
-data class Category(val key: String, val label: String, val icon: String, val items: List<Item>)
+data class Category(val key: String, val label: String, val icon: String, val items: List<Item>) {
+    /** クロスバーの見出しの英字（上に小さく label をふる）。 */
+    val en: String get() = EN[key] ?: label
+
+    companion object {
+        val EN = mapOf("cal" to "CALENDAR", "tv" to "TV", "video" to "MOVIE", "music" to "MUSIC", "photo" to "PHOTO", "book" to "BOOK",
+            "ask" to "ASK", "fav" to "APPS", "apps" to "APPS", "hatch" to "SETTINGS")
+    }
+}
 
 /** ホームに出すまとまり（テレビ・すき・アプリ・Hatch）。 */
 fun buildCategories(

@@ -21,7 +21,7 @@ import app.thetahatch.tvhome.ui.KidsLayout
 import app.thetahatch.tvhome.data.Entry
 import app.thetahatch.tvhome.data.Event
 import app.thetahatch.tvhome.data.Forecast
-import app.thetahatch.tvhome.skin.paletteFor
+import app.thetahatch.tvhome.ui.skinPalette
 import app.thetahatch.tvhome.ui.HomeScreen
 import app.thetahatch.tvhome.ui.LocalPalette
 import app.thetahatch.tvhome.ui.PinPad
@@ -79,7 +79,7 @@ class ScreenshotTest {
         app.store.kidTheme = kid
         sample(app)
         compose.setContent {
-            CompositionLocalProvider(LocalPalette provides paletteFor(skin, true)) {
+            CompositionLocalProvider(LocalPalette provides skinPalette(skin, true)) {
                 Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
                     val f = remember { FocusRequester() }
                     when (layout) {
@@ -102,6 +102,11 @@ class ScreenshotTest {
     @Test fun kidsNight() = shot("dark", "kids-hoshi", "kids", "hoshi")
     @Test fun bar() = shot("dark", "bar-dark", "bar")
     @Test fun barLight() = shot("braun", "bar-braun", "bar")
+    @Test fun barAurum() = shot("aurum", "bar-aurum", "bar")
+    @Test fun barAurumPlaying() {
+        NowPlaying.setForTest(Playing("そらいろの ふうせん", "こどもの うた ・ そらいろ", null, "app.thetahatch.music", "Theta Music", true, 70_000, 200_000, System.currentTimeMillis()))
+        shot("aurum", "bar-aurum-playing", "bar")
+    }
     @Test fun barPlaying() {
         NowPlaying.setForTest(Playing("そらいろの ふうせん", "こどもの うた ・ そらいろ", null, "app.thetahatch.music", "Theta Music", true, 70_000, 200_000, System.currentTimeMillis()))
         shot("dark", "bar-playing", "bar")
@@ -109,7 +114,7 @@ class ScreenshotTest {
 
     @Test fun pin() {
         compose.setContent {
-            CompositionLocalProvider(LocalPalette provides paletteFor("dark", true)) { PinPad("おうちの人の番号", {}, {}) }
+            CompositionLocalProvider(LocalPalette provides skinPalette("dark", true)) { PinPad("おうちの人の番号", {}, {}) }
         }
         compose.onRoot().captureRoboImage("../docs/screenshots/pin.png")
     }

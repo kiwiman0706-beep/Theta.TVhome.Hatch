@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 val LAYOUTS = listOf("bar", "kids", "simple")
-val SKINS = listOf("dark", "system", "light", "pop", "alert", "scifi", "term", "braun", "soft", "window", "lcd")
+val SKINS = listOf("dark", "system", "light", "pop", "alert", "scifi", "term", "braun", "soft", "window", "lcd", "aurum")
 
 @Composable
 fun Page(title: String, first: FocusRequester, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {

@@ -43,10 +43,11 @@ fun T(
     weight: FontWeight = FontWeight.Normal,
     font: FontFamily? = null,
     lines: Int = 1,
+    spacing: TextUnit = TextUnit.Unspecified,
 ) {
     BasicText(
         text, modifier,
-        style = TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = font),
+        style = TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = font, letterSpacing = spacing),
         maxLines = lines, overflow = TextOverflow.Ellipsis,
     )
 }

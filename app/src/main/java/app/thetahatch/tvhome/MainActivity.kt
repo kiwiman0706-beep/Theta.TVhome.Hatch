@@ -22,7 +22,7 @@ import app.thetahatch.tvhome.hub.UpdateHub
 import app.thetahatch.tvhome.rescue.BackCounter
 import app.thetahatch.tvhome.rescue.Rescue
 import app.thetahatch.tvhome.rescue.RescueActivity
-import app.thetahatch.tvhome.skin.paletteFor
+import app.thetahatch.tvhome.ui.skinPalette
 import app.thetahatch.tvhome.ui.AllAppsScreen
 import app.thetahatch.tvhome.ui.AskScreen
 import app.thetahatch.tvhome.ui.CrossBarLayout
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tick by app.state.tick.collectAsState()
             val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
-            val palette = remember(tick) { paletteFor(app.store.skin, dark) }
+            val palette = remember(tick) { skinPalette(app.store.skin, dark) }
             var menu by remember { mutableStateOf<TileMenu?>(null) }
             var pinAsk by remember { mutableStateOf<Pair<String, (String) -> Unit>?>(null) }
             var unlockedAt by remember { mutableStateOf(0L) }
