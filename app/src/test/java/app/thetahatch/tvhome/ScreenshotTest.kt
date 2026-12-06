@@ -115,6 +115,36 @@ class ScreenshotTest {
         shot("dark", "bar-playing", "bar")
     }
 
+    private fun qrShot(skin: String, style: String) {
+        ApplicationProvider.getApplicationContext<TvHomeApp>().store.put("remote.qr", style)
+        shot(skin, "qr-$style-$skin", "bar")
+    }
+    @Test fun qrBlendAurum() = qrShot("aurum", "blend")
+    @Test fun qrLineAurum() = qrShot("aurum", "line")
+    @Test fun qrGoldAurum() = qrShot("aurum", "gold")
+    @Test fun qrBlendDark() = qrShot("dark", "blend")
+    @Test fun qrLineDark() = qrShot("dark", "line")
+    @Test fun qrGoldDark() = qrShot("dark", "gold")
+
+    /** なじむ形の QR が読めるか（反転した物は、反転も読むカメラなら）。 */
+    @Test fun qrReadable() {
+        val url = "http://192.168.1.20:8737/?t=0123456789abcdef01"
+        fun read(b: android.graphics.Bitmap, inverted: Boolean): String {
+            val w = b.width; val h = b.height
+            val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+            // 透明の地は黒い画面の上に置いたつもりで
+            val flat = IntArray(px.size) { i -> val a = (px[i] ushr 24) and 0xff; if (a < 128) 0xff101010.toInt() else px[i] }
+            val src = com.google.zxing.RGBLuminanceSource(w, h, flat)
+            val hints = mutableMapOf<com.google.zxing.DecodeHintType, Any>(com.google.zxing.DecodeHintType.TRY_HARDER to true)
+            if (inverted) hints[com.google.zxing.DecodeHintType.ALSO_INVERTED] = true
+            return com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(src)), hints).text
+        }
+        val Q = app.thetahatch.tvhome.link.Qr
+        org.junit.Assert.assertEquals(url, read(Q.styled(url, 300, 0xff071330.toInt(), 0xffeee6cf.toInt()), false))
+        org.junit.Assert.assertEquals(url, read(Q.styled(url, 300, 0xffeee6cf.toInt(), 0), true))
+        org.junit.Assert.assertEquals(url, read(Q.styled(url, 300, 0xffd9b45a.toInt(), 0), true))
+    }
+
     @Test fun pin() {
         compose.setContent {
             CompositionLocalProvider(LocalPalette provides skinPalette("dark", true)) { PinPad("おうちの人の番号", {}, {}) }

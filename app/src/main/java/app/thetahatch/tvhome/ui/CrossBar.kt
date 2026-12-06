@@ -58,6 +58,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -398,16 +399,41 @@ private fun TopRight(now: ZonedDateTime, forecast: Forecast?, net: NetInfo, modi
             NetLine(net.online, if (net.online) "ネット" else "ネット ×")
             NetLine(net.vpn, "Tailscale")
         }
-        // スマホの リモコン：小さな QR（読むとリモコンのページ）
+        // スマホの リモコン：小さな QR（読むとリモコンのページ）。形は せっていの remote.qr（blend・line・gold・plain）
         val url by Remote.url.collectAsState()
-        url?.let { u ->
-            val qr = remember(u) { Qr.bitmap(u, 160).asImageBitmap() }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.alpha(if (hidden) 0f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(qr, "スマホの リモコン", Modifier.size(52.dp).clip(RoundedCornerShape(4.dp)))
-                T("📱 リモコン", size = 7.sp, color = p.muted)
-            }
+        url?.let { u -> Spacer(Modifier.width(16.dp)); RemoteQr(u, Modifier.alpha(if (hidden) 0f else 1f)) }
+    }
+}
+
+/** 右上の QR：テーマになじむ形（点を丸く、テーマの色）。 */
+@Composable
+private fun RemoteQr(u: String, modifier: Modifier) {
+    val p = LocalPalette.current
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as TvHomeApp
+    val style = remember { app.store.get("remote.qr") ?: "blend" }
+    val px = with(LocalDensity.current) { 50.dp.roundToPx() }
+    val qr = remember(u, style, p) {
+        when (style) {
+            "plain" -> Qr.bitmap(u, px)
+            "line" -> Qr.styled(u, px, p.fg.copy(alpha = 0.9f).toArgb(), 0)
+            "gold" -> Qr.styled(u, px, p.accent.toArgb(), 0)
+            else -> Qr.styled(u, px, p.bg.toArgb(), p.fg.copy(alpha = 0.92f).toArgb())
+        }.asImageBitmap()
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(horizontalAlignment = Alignment.End) {
+            T("リモコン", size = 7.sp, color = p.faint)
+            T("REMOTE", size = 10.sp, color = p.muted, font = headFont(), spacing = 1.sp)
+            T("スマホで よむ", size = 7.sp, color = p.faint)
         }
+        Spacer(Modifier.width(8.dp))
+        val shape = cardShape(p, 8.dp)
+        val inverted = style == "line" || style == "gold"
+        Box(
+            Modifier.size(if (inverted) 58.dp else 50.dp)
+                .let { m -> if (inverted) m.agencyFrame(p, shape, glow = false, strong = false).clip(shape).background(p.panel.copy(alpha = 0.55f)).border(if (p.agency) 0.dp else 0.5.dp, p.line, shape) else m },
+            contentAlignment = Alignment.Center,
+        ) { Image(qr, "スマホの リモコン", Modifier.size(50.dp)) }
     }
 }
 
