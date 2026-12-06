@@ -10,6 +10,8 @@ Theta Hatch シリーズの 1 つ（シリーズの決まりは [Theta.Hatch.Ser
 | キッズ | クロスバー（braun） |
 | --- | --- |
 | ![キッズ](docs/screenshots/kids-usagi.png) | ![クロスバー](docs/screenshots/bar-braun.png) |
+| AURUM（紺と金） | |
+| ![AURUM](docs/screenshots/bar-aurum.png) | |
 
 ## できること（0.8.0）
 
