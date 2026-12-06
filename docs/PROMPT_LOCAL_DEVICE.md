@@ -26,6 +26,7 @@
 5. アプリを入れる（何を入れるかは私が伝える）。TVhome を試すなら、docs/PROMPT_LOCAL_INSTALL.md の 3〜8 と同じ流れ（照合して入れる → 許可 → レスキューを試す → 私が OK したら既定のホームに）
    - Theta Hatch のアプリは GitHub の Releases の APK（シリーズ共通の鍵で署名）を使い、SHA256SUMS と照合してから adb install
    - 入れた物・許可した物（appops・pm grant）・変えた設定を docs/device/<型番>.md に書く（戻すときに使う）
+最後に docs/device/ADB_TODO.md の「まだ」から、このテレビで調べられるものを一覧で見せて。私が選んだものを調べ、結果をテレビの表に書き、ADB_TODO.md を「済」に直す
 6. 結果をコミットして push（main）。最後に、何を調べ・何を入れ・何を変えたかを短く報告して
 
 守ってほしいこと
