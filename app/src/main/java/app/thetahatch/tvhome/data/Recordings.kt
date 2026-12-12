@@ -71,8 +71,8 @@ object Recordings {
 
     private val ID = Regex("""recorded_program/(\d+)""")
 
-    /** 番組（シリーズ）＝まとめた 1 つ。 */
-    data class Series(val key: String, val title: String, val items: List<Recording>)
+    /** 番組（シリーズ）＝まとめた 1 つ。isNew：まだ Gemini で分類していない（新しく録れた）もの。 */
+    data class Series(val key: String, val title: String, val items: List<Recording>, val isNew: Boolean = false)
 
     /**
      * 題名から番組名を割り出す（手元でまとめる用）。
@@ -101,6 +101,16 @@ object Recordings {
     /** Gemini の結果（題名 → 番組名）でまとめる。無い題名は手元の割り出しで補う。 */
     fun groupWith(recs: List<Recording>, mapping: Map<String, String>): List<Series> =
         groupBy(recs) { mapping[it.title]?.trim()?.ifBlank { null } ?: seriesName(it.title) }
+
+    /**
+     * Gemini のまとめ表示用。まだ Gemini 表に無い（＝新しく録れた）番組を「新」として先頭に出す。
+     * 表が空（初回・まだ取れていない）なら、ぜんぶ新あつかいで手元の順（新しい順）。
+     */
+    fun groupForGemini(recs: List<Recording>, mapping: Map<String, String>): List<Series> {
+        val groups = groupWith(recs, mapping)
+        val (fresh, rest) = groups.partition { s -> s.items.none { mapping.containsKey(it.title) } }
+        return fresh.map { it.copy(isNew = true) } + rest
+    }
 
     private inline fun groupBy(recs: List<Recording>, name: (Recording) -> String): List<Series> {
         val map = LinkedHashMap<String, MutableList<Recording>>()

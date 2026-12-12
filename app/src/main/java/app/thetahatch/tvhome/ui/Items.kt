@@ -65,12 +65,14 @@ fun buildCategories(
             onMenu = { guarded { menu(TileMenu(e.label, listOf("かくす" to { s.hidden = s.hidden + e.key; app.settingsChanged() }))) } },
         )
     }
-    fun recItem(r: Recording) = Item("rec:" + r.id, r.title, "⏺", sub = recSub(r), onClick = { app.state.launch(r.playIntent()) })
+    fun recItem(r: Recording, isNew: Boolean = false) =
+        Item("rec:" + r.id, r.title, "⏺", sub = recSub(r), badge = if (isNew) "新" else null, onClick = { app.state.launch(r.playIntent()) })
     // まとめない（off）＝録画を平らに。まとめる（local・gemini）＝番組のフォルダ（1 本だけの番組はそのまま再生）
-    val rec = if (s.get("rec.grouping") == "off") recordings.map(::recItem)
+    // Gemini でまだ分類していない新しい録画は isNew で先頭に「新」付きで出る（HomeState.groupForGemini）
+    val rec = if (s.get("rec.grouping") == "off") recordings.map { recItem(it) }
     else recSeries.map { ser ->
-        if (ser.items.size == 1) recItem(ser.items.first())
-        else Item("recs:" + ser.key, ser.title, "⏺", sub = "${ser.items.size}本", onClick = { app.state.openRec(ser.key); go("rec") })
+        if (ser.items.size == 1) recItem(ser.items.first(), ser.isNew)
+        else Item("recs:" + ser.key, ser.title, "⏺", sub = "${ser.items.size}本", badge = if (ser.isNew) "新" else null, onClick = { app.state.openRec(ser.key); go("rec") })
     }
     fun appItem(a: AppItem) = Item(a.pkg, a.label, app = a, onClick = { app.state.launch(a.intent) }, onMenu = { guarded { menu(appMenu(app, a)) } })
     val fav = s.favorites.mapNotNull { f -> apps.firstOrNull { it.pkg == f } }.map(::appItem)

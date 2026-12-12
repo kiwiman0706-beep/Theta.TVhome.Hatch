@@ -51,8 +51,8 @@ class HomeState(private val app: TvHomeApp) {
     val recSeries = MutableStateFlow<List<Recordings.Series>>(emptyList())
     /** いま開いている番組（録画の画面）のキー。 */
     val recOpen = MutableStateFlow<String?>(null)
-    /** Gemini のまとめ結果のとっておき（録画の顔ぶれが同じなら使い回す）。 */
-    private var geminiRec: Pair<Set<String>, Map<String, String>>? = null
+    /** Gemini のまとめ結果は store に保存（再起動でも使い回す。呼ぶのは 6 時間に 1 回まで）。 */
+    private val geminiMinInterval = 6 * 3600_000L
     val forecast = MutableStateFlow<Forecast?>(null)
     val events = MutableStateFlow<List<Event>>(emptyList())
     val calendarError = MutableStateFlow<String?>(null)
@@ -105,28 +105,56 @@ class HomeState(private val app: TvHomeApp) {
     /** 録画のまとめ方（local：手元・gemini：Gemini・off：まとめない）。 */
     fun recGrouping(): String = store.get("rec.grouping") ?: "local"
 
-    /** 録画を番組ごとにまとめ直す。Gemini のときは、まず手元で出してから裏で賢くまとめる。 */
+    /**
+     * 録画を番組ごとにまとめ直す。
+     * Gemini のときは、保存した対応表でまず出し（無い題名は手元の割り出しで補う）、
+     * 顔ぶれが変わって 6 時間以上たっていれば裏で Gemini を呼んで更新（初回はすぐ）。
+     */
     fun regroupRecordings() {
         val recs = recordings.value
         if (recs.isEmpty() || recGrouping() == "off") { recSeries.value = emptyList(); return }
-        val ids = recs.mapTo(HashSet()) { it.id }
-        val cached = geminiRec?.takeIf { it.first == ids }?.second
-        if (recGrouping() == "gemini" && cached != null) { recSeries.value = Recordings.groupWith(recs, cached); return }
-        recSeries.value = Recordings.groupLocal(recs)
-        if (recGrouping() == "gemini" && !app.safeMode && store.hasSecret("gemini.key")) {
-            app.scope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        Gemini.series(store.secret("gemini.key"),
-                            store.get("gemini.model")?.ifBlank { null } ?: "gemini-2.5-flash", recs.map { it.title })
-                    }
-                }.onSuccess { m ->
-                    if (m.isNotEmpty() && recordings.value.mapTo(HashSet()) { it.id } == ids) {
-                        geminiRec = ids to m; recSeries.value = Recordings.groupWith(recs, m)
-                    }
+        if (recGrouping() != "gemini") { recSeries.value = Recordings.groupLocal(recs); return }
+
+        val saved = loadGeminiMap()
+        recSeries.value = Recordings.groupForGemini(recs, saved)
+        if (app.safeMode || !store.hasSecret("gemini.key")) return
+
+        val idsKey = recs.map { it.id }.sorted().joinToString(",")
+        val lastAt = store.get("rec.gemini.at")?.toLongOrNull() ?: 0L
+        val now = System.currentTimeMillis()
+        // 初回（対応表が無い）はすぐ。あとは顔ぶれが変わって 6 時間以上たっていれば更新
+        val need = saved.isEmpty() || (idsKey != store.get("rec.gemini.ids") && now - lastAt >= geminiMinInterval)
+        if (!need) return
+        app.scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Gemini.series(store.secret("gemini.key"),
+                        store.get("gemini.model")?.ifBlank { null } ?: "gemini-2.5-flash", recs.map { it.title })
+                }
+            }.onSuccess { m ->
+                if (m.isNotEmpty()) {
+                    saveGeminiMap(m, idsKey, now)
+                    if (recordings.value.map { it.id }.sorted().joinToString(",") == idsKey)
+                        recSeries.value = Recordings.groupForGemini(recs, m)
                 }
             }
         }
+    }
+
+    private fun loadGeminiMap(): Map<String, String> = runCatching {
+        val s = store.get("rec.gemini.map") ?: return emptyMap()
+        val o = org.json.JSONObject(s)
+        val out = HashMap<String, String>()
+        o.keys().forEach { k -> out[k] = o.getString(k) }
+        out
+    }.getOrDefault(emptyMap())
+
+    private fun saveGeminiMap(m: Map<String, String>, idsKey: String, at: Long) {
+        val o = org.json.JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        store.put("rec.gemini.map", o.toString())
+        store.put("rec.gemini.ids", idsKey)
+        store.put("rec.gemini.at", at.toString())
     }
 
     /** 録画の画面を開く（番組のキー）。 */

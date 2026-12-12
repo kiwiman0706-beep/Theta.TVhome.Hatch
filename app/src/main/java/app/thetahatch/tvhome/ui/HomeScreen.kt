@@ -99,6 +99,7 @@ fun HomeScreen(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> Unit,
                     Tile(r.title, TILE_W, TILE_H, icon = "⏺", sub = recSub(r).ifBlank { null }, onClick = { state.launch(r.playIntent()) })
                 } else items(recSeries, key = { "s" + it.key }) { ser ->
                     Tile(ser.title, TILE_W, TILE_H, icon = "⏺", sub = if (ser.items.size == 1) null else "${ser.items.size}本",
+                        badge = if (ser.isNew) "新" else null,
                         onClick = { if (ser.items.size == 1) state.launch(ser.items.first().playIntent()) else { state.openRec(ser.key); go("rec") } })
                 }
             }
