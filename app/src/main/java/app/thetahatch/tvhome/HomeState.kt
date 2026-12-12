@@ -51,6 +51,8 @@ class HomeState(private val app: TvHomeApp) {
     val recSeries = MutableStateFlow<List<Recordings.Series>>(emptyList())
     /** いま開いている番組（録画の画面）のキー。 */
     val recOpen = MutableStateFlow<String?>(null)
+    /** 録画をさがす画面を、こえで始めるか（true：開いてすぐマイク）。 */
+    val recFindVoice = MutableStateFlow(false)
     /** Gemini のまとめ結果は store に保存（再起動でも使い回す。呼ぶのは 6 時間に 1 回まで）。 */
     private val geminiMinInterval = 6 * 3600_000L
     val forecast = MutableStateFlow<Forecast?>(null)
@@ -159,6 +161,9 @@ class HomeState(private val app: TvHomeApp) {
 
     /** 録画の画面を開く（番組のキー）。 */
     fun openRec(key: String) { recOpen.value = key }
+
+    /** 録画をさがす画面を開く（voice：開いてすぐマイク）。 */
+    fun openRecFind(voice: Boolean) { recFindVoice.value = voice }
 
     /** 画面が出るたびに呼ぶ。30 分より古ければ読み直す。 */
     fun onShown() {

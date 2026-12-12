@@ -13,6 +13,9 @@ import app.thetahatch.tvhome.rescue.RescueActivity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.speech.RecognizerIntent
+import app.thetahatch.tvhome.data.Recording
+import app.thetahatch.tvhome.data.Recordings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -276,6 +279,56 @@ fun RecScreen(app: TvHomeApp, key: String?) {
             RowButton(r.title, recSub(r).ifBlank { null },
                 focusRequester = if (r === items.first()) first else null,
                 onClick = { app.state.launch(r.playIntent()) })
+        }
+    }
+}
+
+@Composable
+fun RecFindScreen(app: TvHomeApp) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val first = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Recording>>(emptyList()) }
+    var msg by remember { mutableStateOf<String?>("番組の名前を 言うか 入力すると、その録画が 出ます") }
+    val voiceIntent = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
+    }
+    val canVoice = remember { ctx.packageManager.resolveActivity(voiceIntent, 0) != null }
+    fun run(q: String) {
+        query = q
+        scope.launch {
+            msg = "さがしています…"
+            results = runCatching { withContext(Dispatchers.IO) { Recordings.search(ctx, q) } }.getOrElse { emptyList() }
+            msg = if (results.isEmpty()) "「$q」の録画は 見つかりません" else null
+        }
+    }
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { run(it) }
+    }
+    LaunchedEffect(Unit) {
+        if (app.state.recFindVoice.value && canVoice) runCatching { voice.launch(voiceIntent) }
+        else { delay(150); runCatching { first.requestFocus() } }
+    }
+    Page("ろくがを さがす", first) {
+        if (canVoice) item {
+            RowButton("🎤 こえで さがす", null, focusRequester = first, onClick = { runCatching { voice.launch(voiceIntent) } },
+                note = "番組の名前を言う（例：探偵ナイトスクープ）")
+        }
+        item {
+            BasicTextField(query, { query = it }, singleLine = true,
+                textStyle = TextStyle(color = p.fg, fontSize = 24.sp), cursorBrush = SolidColor(p.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { run(query) }),
+                modifier = Modifier.fillMaxWidth().border(2.dp, p.line).padding(16.dp).let { if (canVoice) it else it.focusRequester(first) },
+                decorationBox = { inner -> if (query.isEmpty()) T("番組の名前（もじ）→ 決定で さがす", size = 22.sp, color = p.muted); inner() })
+        }
+        msg?.let { m -> item { T(m, size = 20.sp, color = p.muted, lines = 2) } }
+        items(results) { r ->
+            RowButton(r.title, recSub(r).ifBlank { null }, onClick = { app.state.launch(r.playIntent()) })
         }
     }
 }

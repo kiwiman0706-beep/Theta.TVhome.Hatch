@@ -46,9 +46,12 @@ object Recordings {
      * 録画の一覧。新しい順（プロバイダの既定）。空白を 1 文字入れると全件が返る。
      * [limit] までに切る（ホームの帯に出すぶん）。読めなければ空。
      */
-    fun list(context: Context, limit: Int = 500): List<Recording> {
+    fun list(context: Context, limit: Int = 500): List<Recording> = search(context, " ", limit)
+
+    /** 名前で録画をさがす（検索プロバイダに語を渡す）。空白なら全件。 */
+    fun search(context: Context, query: String, limit: Int = 500): List<Recording> {
         if (!available(context)) return emptyList()
-        val uri = Uri.parse(SEARCH).buildUpon().appendPath(" ").build()
+        val uri = Uri.parse(SEARCH).buildUpon().appendPath(query.ifBlank { " " }).build()
         return runCatching {
             context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 val out = ArrayList<Recording>()

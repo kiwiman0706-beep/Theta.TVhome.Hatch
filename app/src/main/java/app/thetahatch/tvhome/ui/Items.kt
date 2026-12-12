@@ -69,6 +69,11 @@ fun buildCategories(
         Item("rec:" + r.id, r.title, "⏺", sub = recSub(r), badge = if (isNew) "新" else null, onClick = { app.state.launch(r.playIntent()) })
     // まとめない（off）＝録画を平らに。まとめる（local・gemini）＝番組のフォルダ（1 本だけの番組はそのまま再生）
     // Gemini でまだ分類していない新しい録画は isNew で先頭に「新」付きで出る（HomeState.groupForGemini）
+    // 録画があるときだけ「さがす」を出す（こえ＝番組名を言う、もじ＝入力）
+    val recFind = if (recordings.isNotEmpty()) listOf(
+        Item("rec-voice", "こえで さがす", "🎤", sub = "番組の名前を言う", onClick = { app.state.openRecFind(true); go("recfind") }),
+        Item("rec-find", "ろくがを さがす", "🔍", sub = "名前で さがす", onClick = { app.state.openRecFind(false); go("recfind") }),
+    ) else emptyList()
     val rec = if (s.get("rec.grouping") == "off") recordings.map { recItem(it) }
     else recSeries.map { ser ->
         if (ser.items.size == 1) recItem(ser.items.first(), ser.isNew)
@@ -95,7 +100,7 @@ fun buildCategories(
         }
     }
     return buildList {
-        add(Category("tv", "テレビ", "📺", tv + rec))
+        add(Category("tv", "テレビ", "📺", tv + recFind + rec))
         for (k in listOf(Kind.VIDEO, Kind.MUSIC, Kind.PHOTO, Kind.BOOK)) add(Category(k.key, k.label, k.icon, nasItems(k, nas[k].orEmpty())))
         // きく：Gemini（Google 検索・Google マップで調べる）、画像検索はブラウザで
         fun ask(mode: String, voice: Boolean) { app.state.askOpen.value = mode to voice; go("ask") }
