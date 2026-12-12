@@ -24,10 +24,8 @@
 | 7 | **再生と音量をアプリの外から**：Netflix・YouTube の再生中に効くか | どれでも | 動画を流しておく | `cmd media_session dispatch play-pause`、`cmd media_session list-sessions`、`cmd media_session volume --stream 3 --adj raise`（テレビのスピーカーの音量が変わるか。メーカーの音量と別か） | スマホのリモコン |
 | 8 | **スマホから TVhome に届くか**（LAN の中の小さなページ） | どれでも | スマホで QR を読む | TVhome の せってい →「スマホで まとめて いれる」。届かないときは `ip addr`、スマホからテレビの IP・ポートに届くか | スマホで入れる・スマホのリモコン |
 | 9 | **放送**：チャンネルの一覧の読み方、1 局に切り替える Intent、番組表・裏番組・地上／BS／CS | 自宅 | リモコンを押す | `docs/PROMPT_LOCAL_RECORDINGS.md` の A | 「テレビ」をよく見るチャンネルで |
-| 10 | **録画（USB HDD）**：一覧の読み方、1 本を純正で開く Intent、番組ごとにまとめる情報 | 自宅 | 録画を 1 本選ぶ | `docs/PROMPT_LOCAL_RECORDINGS.md` の B | 「ろくが」の一覧 |
 | 11 | **番組表・予約一覧のボタン**：押したときの Intent | 職場（自宅でも） | ボタンを押す | `logcat -b events` と `ActivityTaskManager` の START の行（R4-SH では途中で切れて取れなかった） | 番組表を TVhome から |
 | 12 | **「アプリ」ボタン**：TVhome が `ALL_APPS` を受ければ横取りできるか | どれでも | ボタンを押す | TVhome に ALL_APPS の受け口を入れた版で試す（まだ無い）。先に `dumpsys package r | grep -A3 ALL_APPS` | アプリボタンで TVhome の「ぜんぶのアプリ」 |
-| 13 | **純正のホームの優先度**（自宅は Google TV か Android TV か） | 自宅 | － | `cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`（priority）、`dumpsys role` | ホームの置き換え（`docs/PROMPT_LOCAL_INSTALL.md`） |
 | 14 | **リカバリー**：`adb reboot recovery` で入れるか、本体のボタンでの入り方 | 職場 | 画面を見る | **利用者が「今やってよい」と言ったときだけ**。出たら何も選ばず再起動を選ぶ | 最悪のときの戻り道 |
 
 ## 済
@@ -36,3 +34,5 @@
 | --- | --- | --- | --- | --- |
 | － | リモコンの専用ボタン・テレビの入口・既定のホーム | 職場 | 2026-11-20 | [R4-SH.md](R4-SH.md) |
 | － | 「戻る」7 回でレスキュー | 職場 | 2026-11-28 | [R4-SH.md](R4-SH.md) |
+| 10 | 録画：一覧（exported の検索プロバイダ）・直接再生（`recorded_program/<id>`）。番組ごとのまとめは 0.15.0 で実装 | 自宅 | 2026-12-12 | [4T-C65DQ2.md](4T-C65DQ2.md) |
+| 13 | 純正のホームの優先度：自宅の AQUOS は ADB で既定のホームを切り替えられない（純正 tvlauncher が特別扱い） | 自宅 | 2026-12-12 | [4T-C65DQ2.md](4T-C65DQ2.md) |
