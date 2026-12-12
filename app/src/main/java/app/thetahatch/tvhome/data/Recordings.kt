@@ -46,7 +46,7 @@ object Recordings {
      * 録画の一覧。新しい順（プロバイダの既定）。空白を 1 文字入れると全件が返る。
      * [limit] までに切る（ホームの帯に出すぶん）。読めなければ空。
      */
-    fun list(context: Context, limit: Int = 60): List<Recording> {
+    fun list(context: Context, limit: Int = 500): List<Recording> {
         if (!available(context)) return emptyList()
         val uri = Uri.parse(SEARCH).buildUpon().appendPath(" ").build()
         return runCatching {
@@ -80,16 +80,17 @@ object Recordings {
      */
     fun seriesName(title: String): String {
         var t = title.trim()
-        // 先頭の [新][字][再][デ]…（1〜3 文字）を、無くなるまで外す
+        // 先頭の [新][字][再][デ]…（1〜4 文字）を、無くなるまで外す
         while (true) {
             val n = t.replaceFirst(Regex("""^\s*[\[(（【][^\]\)）】]{1,4}[\]\)）】]\s*"""), "")
             if (n == t) break; t = n
         }
-        // サブタイトル・話数の区切りの前で切る
-        t = t.split('「', '＜', '<', '#', '＃', '(', '（', '【')[0]
-        // 末尾の 第N話 / 第N回 / #N / (N) を外す
-        t = t.replace(Regex("""\s*第\s*\d+\s*(話|回|夜|章|部|週)\s*$"""), "")
-        t = t.replace(Regex("""\s*[#＃]?\s*\d+\s*$"""), "")
+        // サブタイトルの区切りの前で切る（「『＜<#＃(（【 ▽△▼、全角スペース 　）。
+        // テレビの EPG は「番組名　曜日／サブタイトル」の形が多いので、全角スペースで切ると同じ番組がまとまる。
+        t = t.split('「', '『', '＜', '<', '#', '＃', '(', '（', '【', '▽', '△', '▼', '　')[0]
+        // 末尾の 第N話 / #N /（全角の数字も）/ 曜日 を外す
+        t = t.replace(Regex("""(第)?\s*[0-9０-９]+\s*(話|回|夜|章|部|週)?\s*$"""), "")
+        t = t.replace(Regex("""(月|火|水|木|金|土|日)曜日?$"""), "")
         t = t.replace(Regex("""\s+"""), " ").trim()
         return t.ifBlank { title.trim() }
     }
