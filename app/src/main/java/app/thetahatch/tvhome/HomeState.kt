@@ -19,6 +19,9 @@ import app.thetahatch.tvhome.nas.Unreachable
 import app.thetahatch.tvhome.data.AppList
 import app.thetahatch.tvhome.data.Entries
 import app.thetahatch.tvhome.data.Entry
+import app.thetahatch.tvhome.data.Gemini
+import app.thetahatch.tvhome.data.Recording
+import app.thetahatch.tvhome.data.Recordings
 import app.thetahatch.tvhome.data.Event
 import app.thetahatch.tvhome.data.Forecast
 import app.thetahatch.tvhome.data.GCal
@@ -42,6 +45,14 @@ class HomeState(private val app: TvHomeApp) {
 
     val apps = MutableStateFlow<List<AppItem>>(emptyList())
     val entries = MutableStateFlow<List<Entry>>(emptyList())
+    /** 録画した番組（AQUOS だけ。無い機種では空のまま）。 */
+    val recordings = MutableStateFlow<List<Recording>>(emptyList())
+    /** 録画を番組ごとにまとめたもの（せっていの まとめ方による）。 */
+    val recSeries = MutableStateFlow<List<Recordings.Series>>(emptyList())
+    /** いま開いている番組（録画の画面）のキー。 */
+    val recOpen = MutableStateFlow<String?>(null)
+    /** Gemini のまとめ結果のとっておき（録画の顔ぶれが同じなら使い回す）。 */
+    private var geminiRec: Pair<Set<String>, Map<String, String>>? = null
     val forecast = MutableStateFlow<Forecast?>(null)
     val events = MutableStateFlow<List<Event>>(emptyList())
     val calendarError = MutableStateFlow<String?>(null)
@@ -86,8 +97,40 @@ class HomeState(private val app: TvHomeApp) {
             val (a, e) = withContext(Dispatchers.IO) { AppList.load(app) to Entries.all(app, store) }
             apps.value = a
             entries.value = e
+            if (!app.safeMode) runCatching { withContext(Dispatchers.IO) { Recordings.list(app) } }
+                .onSuccess { recordings.value = it; regroupRecordings() }
         }
     }
+
+    /** 録画のまとめ方（local：手元・gemini：Gemini・off：まとめない）。 */
+    fun recGrouping(): String = store.get("rec.grouping") ?: "local"
+
+    /** 録画を番組ごとにまとめ直す。Gemini のときは、まず手元で出してから裏で賢くまとめる。 */
+    fun regroupRecordings() {
+        val recs = recordings.value
+        if (recs.isEmpty() || recGrouping() == "off") { recSeries.value = emptyList(); return }
+        val ids = recs.mapTo(HashSet()) { it.id }
+        val cached = geminiRec?.takeIf { it.first == ids }?.second
+        if (recGrouping() == "gemini" && cached != null) { recSeries.value = Recordings.groupWith(recs, cached); return }
+        recSeries.value = Recordings.groupLocal(recs)
+        if (recGrouping() == "gemini" && !app.safeMode && store.hasSecret("gemini.key")) {
+            app.scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        Gemini.series(store.secret("gemini.key"),
+                            store.get("gemini.model")?.ifBlank { null } ?: "gemini-2.5-flash", recs.map { it.title })
+                    }
+                }.onSuccess { m ->
+                    if (m.isNotEmpty() && recordings.value.mapTo(HashSet()) { it.id } == ids) {
+                        geminiRec = ids to m; recSeries.value = Recordings.groupWith(recs, m)
+                    }
+                }
+            }
+        }
+    }
+
+    /** 録画の画面を開く（番組のキー）。 */
+    fun openRec(key: String) { recOpen.value = key }
 
     /** 画面が出るたびに呼ぶ。30 分より古ければ読み直す。 */
     fun onShown() {

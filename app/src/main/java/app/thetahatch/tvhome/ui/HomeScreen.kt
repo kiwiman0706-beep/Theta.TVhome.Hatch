@@ -63,6 +63,8 @@ fun HomeScreen(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> Unit,
     val tick by state.tick.collectAsState()
     val apps by state.apps.collectAsState()
     val entries by state.entries.collectAsState()
+    val recordings by state.recordings.collectAsState()
+    val recSeries by state.recSeries.collectAsState()
     val forecast by state.forecast.collectAsState()
     val events by state.events.collectAsState()
     val calErr by state.calendarError.collectAsState()
@@ -92,6 +94,12 @@ fun HomeScreen(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> Unit,
                         onClick = { state.launch(e.intent) },
                         onMenu = { guarded { menu(TileMenu(e.label, listOf("かくす" to { s.hidden = s.hidden + e.key; app.settingsChanged() }))) } },
                     )
+                }
+                if (s.get("rec.grouping") == "off") items(recordings, key = { "r" + it.id }) { r ->
+                    Tile(r.title, TILE_W, TILE_H, icon = "⏺", sub = recSub(r).ifBlank { null }, onClick = { state.launch(r.playIntent()) })
+                } else items(recSeries, key = { "s" + it.key }) { ser ->
+                    Tile(ser.title, TILE_W, TILE_H, icon = "⏺", sub = if (ser.items.size == 1) null else "${ser.items.size}本",
+                        onClick = { if (ser.items.size == 1) state.launch(ser.items.first().playIntent()) else { state.openRec(ser.key); go("rec") } })
                 }
             }
         }

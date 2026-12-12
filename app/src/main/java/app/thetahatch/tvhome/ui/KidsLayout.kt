@@ -63,12 +63,14 @@ fun KidsLayout(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> Unit,
     val tick by state.tick.collectAsState()
     val apps by state.apps.collectAsState()
     val entries by state.entries.collectAsState()
+    val recordings by state.recordings.collectAsState()
+    val recSeries by state.recSeries.collectAsState()
     val forecast by state.forecast.collectAsState()
     val events by state.events.collectAsState()
     val hub by UpdateHub.status.collectAsState()
     val theme = remember(tick) { kidThemeById(s.kidTheme) }
     val updates = Catalog.android.count { UpdateHub.hasNewer(it, hub[it.id] ?: return@count false) }
-    val cats = remember(tick, apps, entries, updates) { buildCategories(app, apps, entries, updates, go, menu, guarded) }
+    val cats = remember(tick, apps, entries, updates, recordings, recSeries) { buildCategories(app, apps, entries, updates, go, menu, guarded, recordings = recordings, recSeries = recSeries) }
     var tab by rememberSaveable { mutableStateOf("") }
     val current = cats.firstOrNull { it.key == tab } ?: cats.firstOrNull { it.key == "fav" && it.items.isNotEmpty() } ?: cats.first()
     var now by remember { mutableStateOf(ZonedDateTime.now()) }

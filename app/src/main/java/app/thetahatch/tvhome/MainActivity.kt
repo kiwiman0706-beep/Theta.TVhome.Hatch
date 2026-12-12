@@ -31,6 +31,7 @@ import app.thetahatch.tvhome.ui.HomeScreen
 import app.thetahatch.tvhome.ui.LocalPalette
 import app.thetahatch.tvhome.ui.MenuOverlay
 import app.thetahatch.tvhome.ui.NasScreen
+import app.thetahatch.tvhome.ui.RecScreen
 import app.thetahatch.tvhome.ui.PhoneInputOverlay
 import app.thetahatch.tvhome.ui.PinPad
 import app.thetahatch.tvhome.ui.SettingsScreen
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
                         "apps" -> AllAppsScreen(app, { menu = it }, guarded)
                         "ask" -> { val (m, v) = app.state.askOpen.collectAsState().value; AskScreen(app, m, v) }
                         "nas" -> { val v = app.state.nasOpen.collectAsState().value; NasScreen(app, v) }
+                        "rec" -> RecScreen(app, app.state.recOpen.collectAsState().value)
                         else -> when (app.store.layout.also { tick }) {
                             "bar" -> CrossBarLayout(app, homeFocus, go, { menu = it }, guarded)
                             "simple" -> HomeScreen(app, homeFocus, go, { menu = it }, guarded)

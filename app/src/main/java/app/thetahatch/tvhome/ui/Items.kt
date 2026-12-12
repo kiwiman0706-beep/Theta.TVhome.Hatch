@@ -6,6 +6,8 @@ import app.thetahatch.tvhome.nas.Kind
 import app.thetahatch.tvhome.nas.NasEntry
 import app.thetahatch.tvhome.data.Entry
 import app.thetahatch.tvhome.data.Event
+import app.thetahatch.tvhome.data.Recording
+import app.thetahatch.tvhome.data.Recordings
 import app.thetahatch.tvhome.data.Forecast
 import app.thetahatch.tvhome.data.Weather
 import java.time.LocalDate
@@ -48,6 +50,10 @@ fun buildCategories(
     withAll: Boolean = true,
     /** NAS の棚（種類ごと）。空でも出す（NAS が未設定なら「せっていする」） */
     nas: Map<Kind, List<NasEntry>> = emptyMap(),
+    /** 録画した番組（AQUOS だけ）。テレビの列に、入口のあとに並べる。 */
+    recordings: List<Recording> = emptyList(),
+    /** 録画を番組ごとにまとめたもの（まとめ方が local・gemini のとき）。 */
+    recSeries: List<Recordings.Series> = emptyList(),
 ): List<Category> {
     val s = app.store
     val hidden = s.hidden
@@ -58,6 +64,13 @@ fun buildCategories(
             onClick = { app.state.launch(e.intent) },
             onMenu = { guarded { menu(TileMenu(e.label, listOf("かくす" to { s.hidden = s.hidden + e.key; app.settingsChanged() }))) } },
         )
+    }
+    fun recItem(r: Recording) = Item("rec:" + r.id, r.title, "⏺", sub = recSub(r), onClick = { app.state.launch(r.playIntent()) })
+    // まとめない（off）＝録画を平らに。まとめる（local・gemini）＝番組のフォルダ（1 本だけの番組はそのまま再生）
+    val rec = if (s.get("rec.grouping") == "off") recordings.map(::recItem)
+    else recSeries.map { ser ->
+        if (ser.items.size == 1) recItem(ser.items.first())
+        else Item("recs:" + ser.key, ser.title, "⏺", sub = "${ser.items.size}本", onClick = { app.state.openRec(ser.key); go("rec") })
     }
     fun appItem(a: AppItem) = Item(a.pkg, a.label, app = a, onClick = { app.state.launch(a.intent) }, onMenu = { guarded { menu(appMenu(app, a)) } })
     val fav = s.favorites.mapNotNull { f -> apps.firstOrNull { it.pkg == f } }.map(::appItem)
@@ -80,7 +93,7 @@ fun buildCategories(
         }
     }
     return buildList {
-        add(Category("tv", "テレビ", "📺", tv))
+        add(Category("tv", "テレビ", "📺", tv + rec))
         for (k in listOf(Kind.VIDEO, Kind.MUSIC, Kind.PHOTO, Kind.BOOK)) add(Category(k.key, k.label, k.icon, nasItems(k, nas[k].orEmpty())))
         // きく：Gemini（Google 検索・Google マップで調べる）、画像検索はブラウザで
         fun ask(mode: String, voice: Boolean) { app.state.askOpen.value = mode to voice; go("ask") }
@@ -96,6 +109,13 @@ fun buildCategories(
         if (!kids && withAll) add(Category("apps", "アプリ", "▦", rest))
         add(Category("hatch", "せってい", "⚙", hatch))
     }
+}
+
+/** 録画の 1 行の下の字（日時・チャンネル ＋ 長さ）。 */
+fun recSub(r: Recording): String {
+    val min = (r.durationMs / 60000L).toInt()
+    val len = if (min > 0) "${min}分" else ""
+    return listOf(r.sub, len).filter { it.isNotBlank() }.joinToString("・")
 }
 
 /** 予定の 1 行（「きょう 16:30」）。 */

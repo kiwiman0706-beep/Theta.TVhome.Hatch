@@ -120,11 +120,13 @@ fun CrossBarLayout(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> U
     val sm = state.shelves.getValue(Kind.MUSIC).collectAsState().value
     val sp = state.shelves.getValue(Kind.PHOTO).collectAsState().value
     val sb = state.shelves.getValue(Kind.BOOK).collectAsState().value
+    val recordings by state.recordings.collectAsState()
+    val recSeries by state.recSeries.collectAsState()
     val p = LocalPalette.current
     val updates = Catalog.android.count { UpdateHub.hasNewer(it, hub[it.id] ?: return@count false) }
-    val base = remember(tick, apps, entries, updates, sv, sm, sp, sb) {
+    val base = remember(tick, apps, entries, updates, sv, sm, sp, sb, recordings, recSeries) {
         buildCategories(app, apps, entries, updates, go, menu, guarded, withAll = false,
-            nas = mapOf(Kind.VIDEO to sv, Kind.MUSIC to sm, Kind.PHOTO to sp, Kind.BOOK to sb))
+            nas = mapOf(Kind.VIDEO to sv, Kind.MUSIC to sm, Kind.PHOTO to sp, Kind.BOOK to sb), recordings = recordings, recSeries = recSeries)
     }
     val cats = remember(base) { listOf(Category("cal", "カレンダー", "📅", emptyList())) + base.map { if (it.key == "fav") it.copy(label = "アプリ", icon = "⭐", items = it.items + Item("all-apps", "ぜんぶのアプリ", "▦", sub = "ホームに だす アプリを えらぶ", onClick = { guarded { go("apps") } })) else it } }
     val colors = listOf(p.accent2, p.accent, p.accent3, p.widget, p.launch)

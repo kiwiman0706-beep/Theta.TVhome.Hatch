@@ -129,6 +129,20 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
             }, note = "クロスバー・たな・設定の画面の色（シリーズ共通のスキン）")
         }
 
+        item {
+            val recs by app.state.recordings.collectAsState()
+            if (recs.isNotEmpty()) Column {
+                SectionTitle("録画")
+                val modes = listOf("local", "gemini", "off")
+                val names = mapOf("local" to "番組ごと（手元）", "gemini" to "番組ごと（Gemini）", "off" to "まとめない")
+                val cur = app.state.recGrouping()
+                RowButton("録画のまとめ方", names[cur] ?: cur, onClick = {
+                    s.put("rec.grouping", modes[(modes.indexOf(cur) + 1) % modes.size]); app.state.regroupRecordings(); changed()
+                }, note = "手元：題名でまとめる（軽い・オフライン）。Gemini：題名を送って賢くまとめる（Gemini のキーが要る）。まとめない：録画を平らに並べる" +
+                    (if (cur == "gemini" && !s.hasSecret("gemini.key")) "／Gemini のキーが未設定（手元でまとめます）" else ""))
+            }
+        }
+
         item { SectionTitle("子ども") }
         item { RowButton("子どもモード", if (s.kidsMode) "オン" else "オフ", onClick = { s.kidsMode = !s.kidsMode; changed() }, note = "オン：すきなアプリとテレビだけを出し、ほかはおうちの人の番号で") }
         item {
@@ -247,6 +261,22 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
         item { RowButton("レスキュー画面", null, onClick = { app.startActivity(android.content.Intent(app, RescueActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }, note = "リモコンの「戻る」を すばやく 7 回でも開けます。テレビのアプリ一覧の「TVhome のレスキュー」からも") }
         item { RowButton("版", app.packageManager.getPackageInfo(app.packageName, 0).versionName, onClick = {}) }
         item { RowButton("テレビの設定を開く", null, onClick = { app.state.launch(Intent(Settings.ACTION_SETTINGS)) }) }
+    }
+}
+
+@Composable
+fun RecScreen(app: TvHomeApp, key: String?) {
+    val first = remember { FocusRequester() }
+    val series by app.state.recSeries.collectAsState()
+    val ser = series.firstOrNull { it.key == key }
+    val items = ser?.items ?: emptyList()
+    Page(ser?.title ?: "ろくが", first) {
+        if (items.isEmpty()) item { T("この番組の録画がありません", size = 22.sp, color = LocalPalette.current.muted) }
+        items(items) { r ->
+            RowButton(r.title, recSub(r).ifBlank { null },
+                focusRequester = if (r === items.first()) first else null,
+                onClick = { app.state.launch(r.playIntent()) })
+        }
     }
 }
 

@@ -110,6 +110,39 @@ object Gemini {
         return parse(post(key, model, body))
     }
 
+    /**
+     * 録画の題名を番組（シリーズ）ごとにまとめる。返り：題名 → 番組名。
+     * 話数・日付・サブタイトルは外した短い番組名を付けてもらう。読めなければ空。
+     */
+    fun series(key: String, model: String, titles: List<String>): Map<String, String> {
+        if (key.isBlank()) throw IOException("Gemini の API キーが未設定です（せってい → Gemini）")
+        val list = titles.filter { it.isNotBlank() }.distinct()
+        if (list.isEmpty()) return emptyMap()
+        val item = JSONObject().put("type", "object")
+            .put("properties", JSONObject()
+                .put("title", JSONObject().put("type", "string"))
+                .put("series", JSONObject().put("type", "string")))
+            .put("required", JSONArray().put("title").put("series"))
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text",
+                "次のテレビ録画の題名を、番組（シリーズ）ごとにまとめます。題名ごとに、短い番組名（シリーズ名）を付けてください。" +
+                "話数・日付・「サブタイトル」・[新][再][字][デ]などは番組名に入れないこと。同じ番組は必ず同じ番組名にすること。\n\n" +
+                list.joinToString("\n"))))))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
+                .put("responseSchema", JSONObject().put("type", "array").put("items", item)))
+        val o = post(key, model, body)
+        val text = o.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+            ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
+        val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyMap()
+        val out = HashMap<String, String>()
+        for (i in 0 until arr.length()) {
+            val j = arr.optJSONObject(i) ?: continue
+            val t = j.optString("title").trim(); val sName = j.optString("series").trim()
+            if (t.isNotEmpty() && sName.isNotEmpty()) out[t] = sName
+        }
+        return out
+    }
+
     private fun post(key: String, model: String, body: JSONObject): JSONObject {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection
         c.connectTimeout = 15_000; c.readTimeout = 90_000
