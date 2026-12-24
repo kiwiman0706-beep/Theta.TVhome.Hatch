@@ -26,7 +26,7 @@ import dev.jdtech.mpv.MPVLib
  * リモコン：決定・再生ボタン＝一時停止／再生、←→＝10 秒もどる／30 秒すすむ、↑＝音声（二か国語）、↓＝字幕、戻る＝おわる。
  * 終わるとき、見たところ（秒）を結果で返す（続きから）。
  */
-class VideoActivity : Activity() {
+open class VideoActivity : Activity() {
     private var mpv: MPVLib? = null
     private lateinit var info: TextView
     private lateinit var bar: ProgressBar
@@ -78,6 +78,7 @@ class VideoActivity : Activity() {
         m.setOptionString("force-window", "no")
         m.setOptionString("keep-open", "no")
         m.setOptionString("idle", "once")
+        extraOptions().forEach { (k, v) -> m.setOptionString(k, v) }
         m.init()
         m.observeProperty("time-pos", FORMAT_DOUBLE)
         m.observeProperty("duration", FORMAT_DOUBLE)
@@ -98,7 +99,7 @@ class VideoActivity : Activity() {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 m.attachSurface(holder.surface)
                 m.setOptionString("force-window", "yes")
-                m.setPropertyString("vo", "gpu")
+                m.setPropertyString("vo", extraOptions()["vo"] ?: "gpu")
                 if (start > 5) m.setOptionString("start", "%.0f".format(start))
                 m.command(arrayOf("loadfile", url))
                 show()
@@ -112,6 +113,8 @@ class VideoActivity : Activity() {
         })
         tick()
     }
+
+    protected open fun extraOptions(): Map<String, String> = emptyMap()
 
     private fun tick() {
         main.postDelayed({
