@@ -131,8 +131,8 @@ fun CrossBarLayout(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> U
     val cats = remember(base) { listOf(Category("cal", "カレンダー", "📅", emptyList())) + base.map { if (it.key == "fav") it.copy(label = "アプリ", icon = "⭐", items = it.items + Item("all-apps", "ぜんぶのアプリ", "▦", sub = "ホームに だす アプリを えらぶ", onClick = { guarded { go("apps") } })) else it } }
     val colors = listOf(p.accent2, p.accent, p.accent3, p.widget, p.launch)
 
-    var cat by remember { mutableIntStateOf(1) }
-    val pos = remember { mutableStateMapOf<String, Int>() }
+    var cat by app.state.barCat
+    val pos = app.state.barPos
     var inGrid by remember { mutableStateOf(false) }
     var lastKey by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var idle by remember { mutableIntStateOf(0) }

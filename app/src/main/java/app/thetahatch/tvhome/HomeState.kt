@@ -11,7 +11,9 @@ import app.thetahatch.tvhome.music.MusicLib
 import app.thetahatch.tvhome.nas.Dsm
 import app.thetahatch.tvhome.link.PhoneInput
 import app.thetahatch.tvhome.link.PhoneInput.Field as PhoneField
+import app.thetahatch.tvhome.nas.Covers
 import app.thetahatch.tvhome.nas.Kind
+import app.thetahatch.tvhome.nas.NasCache
 import app.thetahatch.tvhome.nas.Index as NasIndex
 import app.thetahatch.tvhome.nas.NasEntry
 import app.thetahatch.tvhome.nas.OtpRequired
@@ -63,6 +65,18 @@ class HomeState(private val app: TvHomeApp) {
     val gcal by lazy { GCal(app) }
     val dsm by lazy { Dsm(store) }
     val music by lazy { Music(app, dsm) }
+    private val nasCache by lazy { NasCache(app) }
+    val covers by lazy { Covers(this, nasCache) }
+    /** クロスバーで選んでいるところ（ほかの画面から戻ったときに同じ場所を出す）。 */
+    val barCat = androidx.compose.runtime.mutableIntStateOf(1)
+    val barPos = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+
+    /** 覚えてある一覧（無ければ null）。 */
+    fun savedListing(dir: String) = nasCache.list(dsm.base, dir)
+    /** NAS から読んで覚える。 */
+    fun freshListing(dir: String): List<NasEntry> = dsm.list(dir).also { nasCache.putList(dsm.base, dir, it) }
+    /** 覚えてあればそれ（古くても）、無ければ NAS から。 */
+    fun listing(dir: String): List<NasEntry> = savedListing(dir)?.items ?: freshListing(dir)
     /** NAS の棚（種類ごと。共有フォルダの直下）。 */
     val shelves: Map<Kind, MutableStateFlow<List<NasEntry>>> = Kind.entries.associateWith { MutableStateFlow(emptyList()) }
     /** NAS の困りごと（届かない・2 段階認証 など）。 */
@@ -233,7 +247,11 @@ class HomeState(private val app: TvHomeApp) {
             if (!force && System.currentTimeMillis() - (shelvesAt[k] ?: 0) < 30 * 60_000L && flow.value.isNotEmpty()) continue
             shelvesAt[k] = System.currentTimeMillis()
             app.scope.launch {
-                runCatching { withContext(Dispatchers.IO) { k.shelves(dsm.list(root(k))) } }
+                // まず覚えてある棚を出す（NAS を待たない）。新しければ読みに行かない
+                val saved = withContext(Dispatchers.IO) { savedListing(root(k)) }
+                if (flow.value.isEmpty() && saved != null) flow.value = k.shelves(saved.items)
+                if (!force && saved?.stale() == false) return@launch
+                runCatching { withContext(Dispatchers.IO) { k.shelves(freshListing(root(k))) } }
                     .onSuccess { flow.value = it; nasError.value = null; nasNeedsOtp.value = false }
                     .onFailure { e -> shelvesAt[k] = 0; if (k == Kind.MUSIC || e is OtpRequired || e is Unreachable) nasProblem(e) }
             }

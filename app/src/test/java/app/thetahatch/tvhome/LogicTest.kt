@@ -222,4 +222,23 @@ class LogicTest {
         assertFalse(app.thetahatch.tvhome.data.GCal.taskBody(t).has("due"))
         assertEquals(null, G.action("add_event", org.json.JSONObject("""{"title":"x"}""")))
     }
+
+    @Test fun nasListingRoundTrip() {
+        val C = app.thetahatch.tvhome.nas.NasCache
+        val items = listOf(app.thetahatch.tvhome.nas.NasEntry("/8tube/▶映画/A \"x\"", "A \"x\"", true, 0, 1_700_000_000_000), app.thetahatch.tvhome.nas.NasEntry("/8tube/b.mp4", "b.mp4", false, 5_000_000_000, 2))
+        val back = C.decode(C.encode(app.thetahatch.tvhome.nas.NasCache.Listing(items, 1000)))
+        assertEquals(items, back.items)
+        assertFalse(back.stale(1000 + C.FRESH_MS))
+        assertTrue(back.stale(1001 + C.FRESH_MS))
+        assertTrue(back.stale(0)) // 時計が戻ったとき
+    }
+
+    @Test fun covers() {
+        val C = app.thetahatch.tvhome.nas.Covers
+        fun f(n: String) = app.thetahatch.tvhome.nas.NasEntry("/x/$n", n, false, 1, 1)
+        assertEquals("Poster.JPG", C.coverIn(listOf(f("a.mp4"), f("fanart.jpg"), f("Poster.JPG"), f("memo.jpg")))?.name)
+        assertEquals(null, C.coverIn(listOf(f("a.mp4"), f("memo.jpg"))))
+        assertEquals(300_000L, C.frameAt(7_200_000))
+        assertEquals(6_000L, C.frameAt(60_000))
+    }
 }

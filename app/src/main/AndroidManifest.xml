@@ -101,6 +101,7 @@
         <!-- えいが（mpv）・ほん・しゃしん：ホームと別のプロセス。落ちてもホームは落ちない -->
         <activity
             android:name=".video.VideoActivity"
+            android:hardwareAccelerated="false"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
             android:exported="false"
             android:process=":video"

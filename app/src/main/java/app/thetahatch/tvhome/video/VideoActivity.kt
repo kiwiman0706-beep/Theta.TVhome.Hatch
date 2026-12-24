@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -66,6 +67,8 @@ class VideoActivity : Activity() {
         m.setOptionString("vo", "gpu")
         m.setOptionString("gpu-context", "android")
         m.setOptionString("opengl-es", "yes")
+        // GPU の中間の絵に描けず真っ黒になる機種（2026-12-24 に R4-SH で確認）は、直接描く簡単なやり方にする。字幕は出る
+        if (Build.MODEL in SIMPLE_GPU) m.setOptionString("gpu-dumb-mode", "yes")
         m.setOptionString("hwdec", "mediacodec,mediacodec-copy")
         m.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
         m.setOptionString("ao", "audiotrack,opensles")
@@ -173,6 +176,7 @@ class VideoActivity : Activity() {
     }
 
     companion object {
+        private val SIMPLE_GPU = setOf("R4-SH")
         const val EXTRA_URL = "url"
         const val EXTRA_TITLE = "title"
         const val EXTRA_PATH = "path"

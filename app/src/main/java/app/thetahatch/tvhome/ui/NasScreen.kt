@@ -2,14 +2,10 @@ package app.thetahatch.tvhome.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,7 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,15 +24,7 @@ import app.thetahatch.tvhome.data.NetStatus
 import app.thetahatch.tvhome.music.MusicLib
 import app.thetahatch.tvhome.nas.Kind
 import app.thetahatch.tvhome.nas.Names
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import app.thetahatch.tvhome.viewer.Pictures
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Intent
 import app.thetahatch.tvhome.video.VideoActivity
 import app.thetahatch.tvhome.viewer.BookActivity
@@ -45,7 +32,6 @@ import app.thetahatch.tvhome.viewer.PhotoActivity
 import app.thetahatch.tvhome.nas.NasEntry
 import app.thetahatch.tvhome.nas.Unreachable
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,21 +52,27 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
     var stack by remember(view) { mutableStateOf(if (view.mode == "browse") listOf(view.path.ifBlank { root }) else emptyList()) }
     var mode by remember(view) { mutableStateOf(view.mode) }
     var query by remember(view) { mutableStateOf(view.query) }
-    var entries by remember { mutableStateOf<List<NasEntry>?>(null) }
+    var loaded by remember { mutableStateOf<Pair<String, List<NasEntry>>?>(null) }
+    var side by remember { mutableStateOf<List<NasEntry>>(emptyList()) }
+    var focus by remember(view) { mutableStateOf(FocusAsk(1)) }
+    var marks by remember { mutableStateOf(0) }
+    var opening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var tick by remember { mutableStateOf(0) }
     var asking by remember { mutableStateOf(false) }
     val indexing by st.indexing.collectAsState()
-    val first = remember { FocusRequester() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val path = stack.lastOrNull()
+    val entries = loaded?.takeIf { it.first == path }?.second
 
+    androidx.compose.runtime.DisposableEffect(Unit) { st.covers.paused = false; onDispose { st.covers.paused = false } }
     val viewer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        st.covers.paused = false
         val d = r.data ?: return@rememberLauncherForActivityResult
         val fp = d.getStringExtra("path") ?: return@rememberLauncherForActivityResult
         if (d.hasExtra(VideoActivity.EXTRA_POS)) app.store.setMark(fp, d.getDoubleExtra(VideoActivity.EXTRA_POS, 0.0))
         if (d.hasExtra(BookActivity.EXTRA_PAGE)) app.store.setMark(fp, d.getIntExtra(BookActivity.EXTRA_PAGE, 0).toDouble())
-        tick++
+        marks++
     }
     // こえで さがす（テレビに音声入力があれば）
     val voiceIntent = remember { Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ja-JP") }
@@ -89,23 +81,39 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
         r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it; mode = "search"; stack = emptyList() }
     }
 
+    // まず覚えてある一覧を出す。古いとき（1 時間）・「よみなおす」のときだけ NAS を見る
+    var seen by remember { mutableStateOf(0) }
     LaunchedEffect(path, tick) {
         if (path == null) return@LaunchedEffect
-        entries = null; error = null
-        runCatching { withContext(Dispatchers.IO) { st.dsm.list(path) } }
-            .onSuccess { entries = it; delay(100); runCatching { first.requestFocus() } }
-            .onFailure { error = it; st.nasProblem(it) }
+        val forced = tick != seen; seen = tick
+        error = null
+        val saved = withContext(Dispatchers.IO) { st.savedListing(path) }
+        if (saved != null) loaded = path to saved.items
+        if (saved == null || forced || saved.stale()) runCatching { withContext(Dispatchers.IO) { st.freshListing(path) } }
+            .onSuccess { if (loaded != path to it) loaded = path to it }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; if (saved == null) error = it; st.nasProblem(it) }
+    }
+    // いちばん上を開いたら、最初の棚を右に出す
+    LaunchedEffect(path, entries) {
+        if (path == root && entries != null) kind.shelves(entries).firstOrNull()?.let { stack = listOf(it.path); focus = FocusAsk(focus.at + 1) }
+    }
+    // 左：棚、または同じ段のフォルダ
+    val parent = path?.takeIf { it.startsWith("$root/", ignoreCase = true) }?.substringBeforeLast('/')
+    LaunchedEffect(parent) {
+        val all = parent?.let { d -> withContext(Dispatchers.IO) { runCatching { st.listing(d) }.getOrNull() } }.orEmpty()
+        side = if (parent.equals(root, ignoreCase = true)) kind.shelves(all) else kind.sort(all).filter { it.dir }
     }
     // さいきん・さがす：索引を読む（古ければ裏で作り直す）
     var indexVersion by remember { mutableStateOf(0) }
     LaunchedEffect(mode, kind) { if (mode != "browse") st.ensureIndex(kind) { indexVersion++ } }
-    LaunchedEffect(mode, query, indexVersion) { if (mode != "browse") { delay(150); runCatching { first.requestFocus() } } }
+    LaunchedEffect(mode, query, indexVersion) { if (mode != "browse" && stack.isEmpty()) focus = FocusAsk(focus.at + 1) }
     LaunchedEffect(mode) {
         if (mode == "search" && query.isBlank()) asking = true
         if (mode == "voice") { mode = "search"; if (canVoice) runCatching { voice.launch(voiceIntent) } else { app.toast("このテレビには こえの入力が ありません"); asking = true } }
     }
 
     androidx.activity.compose.BackHandler(enabled = stack.size > 1 || (stack.isNotEmpty() && mode != "browse")) {
+        focus = FocusAsk(focus.at + 1, stack.last())
         stack = stack.dropLast(1)
     }
 
@@ -131,7 +139,7 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
 
     fun open(e: NasEntry) {
         val dir = e.path.substringBeforeLast('/')
-        val siblings = if (path != null) items else listOf(e)
+        val siblings = if (e in items) items else listOf(e)
         app.store.setLast(kind.key, dir)
         scope.launch {
             runCatching {
@@ -139,6 +147,7 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
                     Kind.MUSIC -> st.music.playFolder(dir, label(kind, dir.substringAfterLast('/'), true), siblings, siblings.indexOf(e).coerceAtLeast(0), if (path != null) MusicLib.cover(all) else null)
                     Kind.VIDEO -> {
                         val url = withContext(Dispatchers.IO) { st.dsm.downloadUrl(e.path) }
+                        st.covers.paused = true
                         viewer.launch(Intent(ctx, VideoActivity::class.java).putExtra(VideoActivity.EXTRA_URL, url).putExtra(VideoActivity.EXTRA_TITLE, label(kind, e.name, false))
                             .putExtra(VideoActivity.EXTRA_PATH, e.path).putExtra(VideoActivity.EXTRA_START, app.store.mark(e.path)))
                     }
@@ -156,13 +165,28 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
             }.onFailure { app.toast("ひらけません：${it.message}"); st.nasProblem(it) }
         }
     }
-    fun enter(e: NasEntry) { if (e.dir) stack = stack + e.path else open(e) }
+    fun push(e: NasEntry) { focus = FocusAsk(focus.at + 1); stack = stack + e.path }
+    // えいが：中が動画 1 本だけの作品は、そのまま再生する
+    fun enter(e: NasEntry) {
+        if (!e.dir) return open(e)
+        if (kind != Kind.VIDEO) return push(e)
+        if (opening) return
+        opening = true
+        scope.launch {
+            try {
+                val inside = withContext(Dispatchers.IO) { runCatching { kind.sort(st.listing(e.path)) }.getOrNull() }
+                val only = inside?.singleOrNull()?.takeIf { !it.dir }
+                if (only != null) open(only) else push(e)
+            } finally { opening = false }
+        }
+    }
 
     fun menuActions(): List<Pair<String, () -> Unit>> = buildList {
         add("🔍 さがす" to { asking = true })
         if (canVoice) add("🎤 こえで さがす" to { runCatching { voice.launch(voiceIntent) } })
         add("🆕 さいきん ついか" to { stack = emptyList(); mode = "recent" })
         if (mode != "browse" || stack.size > 1) add("📁 ぜんぶ（いちばん上）" to { mode = "browse"; stack = listOf(root) })
+        if (path != null) add("⟳ よみなおす（NAS を見る）" to { tick++ })
         if (mode != "browse") add("⟳ しらべなおす" to { st.ensureIndex(kind, force = true) { indexVersion++ } })
         if (kind == Kind.MUSIC && items.isNotEmpty() && path != null) add("▶ ぜんぶ さいせい" to { open(items.first()) })
         if (kind == Kind.MUSIC) add("⏯ いちじていし／さいかい" to { scope.launch { runCatching { st.music.toggle() } } })
@@ -171,50 +195,47 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
 
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) { MenuOverlay(TileMenu(kind.label, menuActions())) { menuOpen = false }; return }
-    val tiles = kind != Kind.BOOK
-    val (tw, th) = when (kind) { Kind.VIDEO -> 132.dp to 196.dp; Kind.MUSIC -> 150.dp to 186.dp; else -> 176.dp to 150.dp }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        if (tiles) androidx.compose.foundation.lazy.grid.GridCells.Adaptive(tw) else androidx.compose.foundation.lazy.grid.GridCells.Fixed(1),
-        Modifier.fillMaxSize().onPreviewKeyEvent { ev ->
-            if (ev.key == androidx.compose.ui.input.key.Key.Menu && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { menuOpen = true; true } else false
-        },
-        contentPadding = PaddingValues(horizontal = 64.dp, vertical = 24.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (tiles) 16.dp else 0.dp),
-    ) {
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-                T(kind.icon, size = 30.sp)
+    val twoPane = path != null
+    NasPanes(
+        kind, if (twoPane) side else emptyList(), path, list, focus,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T(kind.icon, size = 26.sp)
                 Spacer(Modifier.width(10.dp))
-                T(title, Modifier.weight(1f, fill = false), size = 30.sp, font = headFont(), weight = FontWeight.Light)
-                Spacer(Modifier.width(16.dp))
-                path?.let { T(it, size = 12.sp, color = p.muted, font = Mono) }
-                indexing[kind]?.let { n -> Spacer(Modifier.width(12.dp)); T("しらべています… $n こ", size = 14.sp, color = p.accent) }
+                T(title, Modifier.weight(1f, fill = false), size = 26.sp, font = headFont(), weight = FontWeight.Light)
+                Spacer(Modifier.width(14.dp))
+                if (list.isNotEmpty()) T("${list.size} こ", size = 14.sp, color = p.muted)
+                Spacer(Modifier.width(14.dp))
+                val n = indexing[kind]
+                if (n != null) T("しらべています… $n こ", size = 14.sp, color = p.accent)
+                else T("メニュー：さがす・よみなおす など", size = 13.sp, color = p.muted)
             }
-        }
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            // 操作は見るだけの案内（上の段にフォーカスは移さない。ほかの操作はメニューボタン）
-            T("メニュー：" + menuActions().joinToString("・") { it.first }, Modifier.padding(bottom = 8.dp), size = 12.sp, color = p.muted)
-        }
-        error?.let { e -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { NasTrouble(app, e) { tick++ } } }
-        if (path != null && entries == null && error == null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { T("よみこみ中…", size = 18.sp, color = p.muted) }
-        if (path == null && list.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            T(if (indexing[kind] != null) "しらべおわるまで まってね" else if (mode == "search") "みつかりません" else "まだ ありません", size = 18.sp, color = p.muted)
-        }
-        itemsIndexed(list, key = { _, it -> it.path + tick }) { i, e ->
-            val fr = if (i == 0) first else null
+        },
+        notice = when {
+            error != null -> { { NasTrouble(app, error!!) { tick++ } } }
+            path != null && entries == null -> { { T("よみこみ中…", size = 18.sp, color = p.muted) } }
+            list.isEmpty() -> { { T(if (path != null) "まだ ありません" else if (indexing[kind] != null) "しらべおわるまで まってね" else if (mode == "search") "みつかりません" else "まだ ありません", size = 18.sp, color = p.muted) } }
+            else -> null
+        },
+        label = { label(kind, it.name, it.dir) },
+        sub = { e ->
+            marks // 見たところが変わったら書き直す
             val mark = if (e.dir) 0.0 else app.store.mark(e.path)
-            val sub = when {
+            when {
                 kind == Kind.VIDEO && mark > 0 -> "つづきから %d:%02d".format(mark.toInt() / 60, mark.toInt() % 60)
                 kind == Kind.BOOK && mark > 0 -> "${mark.toInt() + 1} ページから"
-                path == null -> e.path.substringBeforeLast('/').substringAfterLast('/').let { kind.shelfName(it) }
+                kind == Kind.BOOK && !e.dir -> e.name.substringAfterLast('.').uppercase()
+                path == null -> kind.shelfName(e.path.substringBeforeLast('/').substringAfterLast('/'))
                 kind == Kind.VIDEO && e.dir -> Names.work(e.name).second
                 else -> null
             }
-            if (tiles) NasTile(app, kind, e, label(kind, e.name, e.dir), sub, tw, th, fr) { enter(e) }
-            else RowButton((if (e.dir) "📁  " else "📖  ") + label(kind, e.name, e.dir), sub ?: if (e.dir) null else e.name.substringAfterLast('.').uppercase(), focusRequester = fr, onClick = { enter(e) })
-        }
-    }
+        },
+        cached = { st.covers.cached(kind, it) },
+        cover = { st.covers.get(kind, it) },
+        onSide = { e, enter -> stack = stack.dropLast(1) + e.path; if (enter) focus = FocusAsk(focus.at + 1) },
+        onEnter = ::enter,
+        onMenu = { menuOpen = true },
+    )
 }
 
 /** 見せる名前：えいがは「題名 (年)」→ 題名、「Season 01」→「シーズン 1」、話は「3 話 サブタイトル」。 */
@@ -224,48 +245,6 @@ private fun label(kind: Kind, name: String, dir: Boolean): String = when {
     dir -> kind.shelfName(name)
     else -> kind.title(name)
 }
-
-/** 絵の並びの 1 つ：えいがの作品はポスター、おんがくのアルバムはジャケット、しゃしんは縮小版。無ければ絵文字。 */
-@Composable
-private fun NasTile(app: TvHomeApp, kind: Kind, e: NasEntry, title: String, sub: String?, w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp, fr: FocusRequester?, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    val thumbPath = when {
-        kind == Kind.VIDEO && e.dir && Names.season(e.name) == null -> "${e.path}/poster.jpg"
-        kind == Kind.MUSIC && e.dir -> "${e.path}/cover.jpg"
-        kind == Kind.PHOTO && !e.dir -> e.path
-        else -> null
-    }
-    val img by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, thumbPath) {
-        value = thumbPath?.let { tp -> withContext(Dispatchers.IO) { Thumbs.get(app, tp) } }
-    }
-    Focusable(Modifier.width(w).height(h), onClick, focusRequester = fr) { focused ->
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().weight(1f).background(p.raised), contentAlignment = Alignment.Center) {
-                img?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-                    ?: T(if (e.dir) (if (Names.season(e.name) != null) "📂" else kind.icon) else ITEM_ICON.getValue(kind), size = 30.sp)
-            }
-            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                T(title, size = 12.sp, weight = if (focused) FontWeight.SemiBold else FontWeight.Normal, lines = 2)
-                sub?.let { T(it, size = 10.sp, color = p.accent) }
-            }
-        }
-    }
-}
-
-/** 縮小版の絵（NAS の Thumb）を覚えておく（テレビの少ないメモリでも軽く）。 */
-object Thumbs {
-    private val cache = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(48) {}
-    private val missing = java.util.Collections.synchronizedSet(HashSet<String>())
-    fun get(app: TvHomeApp, path: String): androidx.compose.ui.graphics.ImageBitmap? {
-        cache.get(path)?.let { return it }
-        if (path in missing) return null
-        val b = runCatching { Pictures.decode(Pictures.fetch(app.state.dsm.thumbUrl(path, "small"), 15_000), 320, 320) }.getOrNull()
-        if (b == null) { missing += path; return null }
-        return b.asImageBitmap().also { cache.put(path, it) }
-    }
-}
-
-private val ITEM_ICON = mapOf(Kind.MUSIC to "♪", Kind.VIDEO to "▶", Kind.BOOK to "📖", Kind.PHOTO to "🖼")
 
 /** NAS に届かないとき：Tailscale をつなぐ・入れる案内。2 段階認証ならせっていへ。 */
 @Composable

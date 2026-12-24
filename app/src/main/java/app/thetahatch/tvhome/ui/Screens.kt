@@ -168,7 +168,7 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
                             if (places.isNotEmpty()) placeMsg = null else if (placeMsg == "さがしています…") placeMsg = "見つかりません"
                         }
                     }),
-                    modifier = Modifier.width(560.dp).border(2.dp, p.line).padding(16.dp),
+                    modifier = Modifier.width(560.dp).fieldKeys().border(2.dp, p.line).padding(16.dp),
                     decorationBox = { inner -> if (placeQuery.isEmpty()) T("地名（例：横浜）→ 決定で検索", size = 22.sp, color = p.muted); inner() },
                 )
                 Spacer(Modifier.width(20.dp))
@@ -323,7 +323,7 @@ fun RecFindScreen(app: TvHomeApp) {
                 textStyle = TextStyle(color = p.fg, fontSize = 24.sp), cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { run(query) }),
-                modifier = Modifier.fillMaxWidth().border(2.dp, p.line).padding(16.dp).let { if (canVoice) it else it.focusRequester(first) },
+                modifier = Modifier.fillMaxWidth().fieldKeys().border(2.dp, p.line).padding(16.dp).let { if (canVoice) it else it.focusRequester(first) },
                 decorationBox = { inner -> if (query.isEmpty()) T("番組の名前（もじ）→ 決定で さがす", size = 22.sp, color = p.muted); inner() })
         }
         msg?.let { m -> item { T(m, size = 20.sp, color = p.muted, lines = 2) } }
@@ -455,7 +455,7 @@ fun TextPrompt(title: String, initial: String, secret: Boolean, onDone: (String)
                 visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = if (secret) androidx.compose.ui.text.input.KeyboardType.Password else androidx.compose.ui.text.input.KeyboardType.Uri),
                 keyboardActions = KeyboardActions(onDone = { onDone(text) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(field).border(2.dp, p.line).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().fieldKeys().focusRequester(field).border(2.dp, p.line).padding(16.dp),
             )
             RowButton("OK", null, onClick = { onDone(text) })
             RowButton("やめる", null, onClick = onCancel)

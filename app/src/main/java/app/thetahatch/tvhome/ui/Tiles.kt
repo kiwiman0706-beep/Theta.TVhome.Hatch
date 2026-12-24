@@ -55,6 +55,7 @@ fun Focusable(
     onMenu: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     scaleTo: Float = 1.08f,
+    onFocus: (() -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -65,7 +66,7 @@ fun Focusable(
         modifier
             .scale(scale)
             .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { if (it.isFocused && !focused) onFocus?.invoke(); focused = it.isFocused }
             .onPreviewKeyEvent { e ->
                 if (onMenu != null && e.type == KeyEventType.KeyUp && e.key == Key.Menu) { onMenu(); true } else false
             }
@@ -74,6 +75,21 @@ fun Focusable(
             .border(if (focused) 4.dp else 1.dp, if (focused) p.accent else p.line, shape)
             .clickable(onClick = onClick),
     ) { content(focused) }
+}
+
+/** 1 行の入力欄で、上下キーを次の項目への移動にする（入力欄が上下キーを取ってしまい、先に進めなくなるため）。 */
+@Composable
+fun Modifier.fieldKeys(): Modifier {
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    return onPreviewKeyEvent { e ->
+        val dir = when (e.key) {
+            Key.DirectionDown -> androidx.compose.ui.focus.FocusDirection.Down
+            Key.DirectionUp -> androidx.compose.ui.focus.FocusDirection.Up
+            else -> return@onPreviewKeyEvent false
+        }
+        if (e.type == KeyEventType.KeyDown) fm.moveFocus(dir)
+        true
+    }
 }
 
 /** 絵と名前の大きなタイル（子どもでも分かるように）。 */
