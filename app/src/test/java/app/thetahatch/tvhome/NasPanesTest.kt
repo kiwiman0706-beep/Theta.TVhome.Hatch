@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -38,7 +39,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** NAS の一覧（左に棚・右にサムネ）：見本の画面と、リモコンの動き。 */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-television-xhdpi", application = TvHomeApp::class)
@@ -61,8 +62,12 @@ class NasPanesTest {
         }
     }
 
+    /** テレビと同じ、リモコン（キー）の操作にする。タッチの操作だと枠にフォーカスが付かない。 */
     private fun show() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         compose.setContent {
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            androidx.compose.runtime.SideEffect { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
             CompositionLocalProvider(LocalPalette provides skinPalette("dark", true)) {
                 Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
                     NasPanes(
@@ -84,6 +89,7 @@ class NasPanesTest {
     @Test fun picture() {
         show()
         press(listOf(Key.DirectionRight))
+        compose.mainClock.advanceTimeBy(500)
         compose.onRoot().captureRoboImage("../docs/screenshots/nas-video.png")
     }
 
