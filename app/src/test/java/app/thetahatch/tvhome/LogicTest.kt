@@ -145,6 +145,10 @@ class LogicTest {
         assertEquals("http://192.168.1.5:5000", n.normalize("192.168.1.5"))
         assertEquals("http://nas.ts.net:5001/x", n.normalize("nas.ts.net:5001/x/"))
         assertEquals("https://nas:5001", n.normalize("https://nas:5001"))
+        for (u in listOf("http://192.168.1.5:5000", "http://10.0.0.2:5000", "http://172.16.0.1", "http://100.64.0.1:5000", "http://100.127.1.1", "http://nas.tail1.ts.net:5000", "http://nas:5000", "https://example.com"))
+            assertTrue(u, n.plainHttpAllowed(u))
+        for (u in listOf("http://example.com:5000", "http://8.8.8.8", "http://100.128.0.1", "http://172.32.0.1", "http://ts.net.example.com", "http://user@example.com"))
+            assertFalse(u, n.plainHttpAllowed(u))
     }
 
     @Test fun nasKinds() {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS（DSM の http 5000）に家の中・Tailscale の中からつなぐため。Android は IP の範囲では許可を書けないので、
+     ここでは http を許し、外のアドレスへの http は Dsm.plainHttpAllowed で断る -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

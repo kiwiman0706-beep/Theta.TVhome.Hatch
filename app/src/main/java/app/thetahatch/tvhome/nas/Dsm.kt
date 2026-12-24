@@ -71,6 +71,7 @@ class Dsm(private val store: Store) {
         val sig = "$base|$user"
         if (sid != null && sig == signature) return
         if (base.isEmpty()) throw NasException("NAS の URL が未設定です（せってい → NAS）")
+        if (!plainHttpAllowed(base)) throw NasException("外のアドレスには https:// でつないでください（パスワードを守るため）")
         val q = mapOf("api" to "SYNO.API.Info", "version" to "1", "method" to "query", "query" to "all")
         val info = runCatching { post("$base/webapi/query.cgi", q, 8000, 2) }.getOrElse { if (it is Unreachable) throw it; post("$base/webapi/entry.cgi", q, 8000, 2) }
         apis = info.optJSONObject("data")
@@ -158,6 +159,23 @@ class Dsm(private val store: Store) {
     }
 
     companion object {
+        /** http（暗号化なし）は、家の中（プライベート IP・.local・名前だけ）と Tailscale（100.64/10・.ts.net）だけ。https はどこでもよい。 */
+        fun plainHttpAllowed(base: String): Boolean {
+            if (!base.startsWith("http://")) return true
+            val host = runCatching { URL(base).host }.getOrNull()?.lowercase()?.trimEnd('.').orEmpty()
+            if (host.isEmpty()) return false
+            val ip = host.split('.').map { it.toIntOrNull() ?: -1 }
+            if (ip.size == 4 && ip.all { it in 0..255 }) return when (ip[0]) {
+                10, 127 -> true
+                192 -> ip[1] == 168
+                172 -> ip[1] in 16..31
+                169 -> ip[1] == 254
+                100 -> ip[1] in 64..127
+                else -> false
+            }
+            return ('.' !in host && ':' !in host) || host.endsWith(".local") || host.endsWith(".ts.net")
+        }
+
         /** 「100.1.2.3」のように方式を省いたら DSM の既定（http, 5000）を補う。 */
         fun normalize(url: String): String {
             var u = url.trim().trimEnd('/')
