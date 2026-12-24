@@ -126,9 +126,17 @@
 | 2026-11-20 | `cmd package set-home-activity app.thetahatch.tvhome/.MainActivity`（前は role＝tvlauncher） | `cmd package set-home-activity com.google.android.tvlauncher/.MainActivity`（tvlauncher を enable してから） |
 | 2026-11-20 | スクリーンセーバーを止めた：`settings put secure screensaver_enabled 0`（前は 1）、`screensaver_activate_on_sleep 0`（前は 1）、`screensaver_activate_on_dock 0`（前は 1）。スクリーンセーバーは `com.google.android.backdrop/.Backdrop` | 同じキーを 1 に |
 | 2026-11-20 | `settings put system screen_off_timeout 86400000`（前は 300000＝5 分。スクリーンセーバーを止めると 5 分で画面が消えるのを避ける） | `settings put system screen_off_timeout 300000` |
+| 2026-12-24 | TVhome 0.12.1 → 0.15.3（`adb install -r`。SHA256SUMS と署名を照合） | `adb uninstall app.thetahatch.tvhome` |
 | — | 変えていない：`secure sleep_timeout=86400000`（操作が 24 時間無いと電源オフ。節電の安全策として残した） | — |
+
+## NAS（Tailscale 経由、2026-12-24）
+
+- 「Cleartext HTTP traffic to … not permitted」：TVhome が http を許可していなかった（0.15.2 まで）。**0.15.3 で直し、エラーが出なくなった**のを確認
+- Tailscale（`com.tailscale.ipn` 1.106.7）は入っていてログイン済み。調べ始めは切れていて NAS に ping が届かず、アプリを開いたらつながった（切れた理由は不明。常時接続の VPN の設定は無し）
+- いまは DSM の 2 段階認証の確認コード待ち。フォルダの一覧・再生は**未確認**
+- TVhome が 0.12.1 のまま更新されていなかった。確認なしの更新は Android 12 から（`UpdateHub` の `setRequireUserAction` は sdk 31 以上）で、このテレビは Android 11 なので確認待ちになる見込み
 
 ## メモ
 
-- PC から：`adb connect 192.168.24.28:5555`（職場の LAN の IP。ルーターで固定していなければ変わる）
+- PC から：`adb connect 192.168.24.2:5555`（2026-12-24。11 月は 192.168.24.28。ルーターで固定していないので変わる）
 - 職場の LAN でも、端末どうしの通信（PC → テレビの 5555）は止められていなかった
