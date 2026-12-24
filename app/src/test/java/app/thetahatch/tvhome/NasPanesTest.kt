@@ -79,31 +79,31 @@ class NasPanesTest {
         compose.waitForIdle()
     }
 
-    private fun press(vararg keys: Key) = keys.forEach { k -> compose.onRoot().performKeyInput { pressKey(k) }; compose.waitForIdle() }
+    private fun press(keys: List<Key>) = keys.forEach { k -> compose.onRoot().performKeyInput { pressKey(k) }; compose.waitForIdle() }
 
     @Test fun picture() {
         show()
-        press(Key.DirectionRight)
+        press(listOf(Key.DirectionRight))
         compose.onRoot().captureRoboImage("../docs/screenshots/nas-video.png")
     }
 
     @Test fun remote() {
         show()
-        press(Key.DirectionRight, Key.Enter)
+        press(listOf(Key.DirectionRight, Key.Enter))
         assertEquals(listOf("${side[1].path}/さくひん 2"), entered)
         // 左はしから ← で、いま開いている棚へ（棚は変わらない）
-        press(Key.DirectionLeft, Key.DirectionLeft)
+        press(listOf(Key.DirectionLeft, Key.DirectionLeft))
         compose.mainClock.advanceTimeBy(1000)
         assertEquals(side[1].path, selected)
         // ↓ で次の棚。フォーカスは左のまま（続けて ↓ が効く）
-        press(Key.DirectionDown)
+        press(listOf(Key.DirectionDown))
         compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
         assertEquals(side[2].path, selected)
-        press(Key.DirectionDown)
+        press(listOf(Key.DirectionDown))
         compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
         assertEquals(side[3].path, selected)
         // → で右へ
-        press(Key.DirectionRight, Key.Enter)
+        press(listOf(Key.DirectionRight, Key.Enter))
         assertEquals(side[3].path, entered.last().substringBeforeLast('/'))
     }
 }
