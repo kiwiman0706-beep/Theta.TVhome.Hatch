@@ -127,6 +127,7 @@
 | 2026-11-20 | スクリーンセーバーを止めた：`settings put secure screensaver_enabled 0`（前は 1）、`screensaver_activate_on_sleep 0`（前は 1）、`screensaver_activate_on_dock 0`（前は 1）。スクリーンセーバーは `com.google.android.backdrop/.Backdrop` | 同じキーを 1 に |
 | 2026-11-20 | `settings put system screen_off_timeout 86400000`（前は 300000＝5 分。スクリーンセーバーを止めると 5 分で画面が消えるのを避ける） | `settings put system screen_off_timeout 300000` |
 | 2026-12-24 | TVhome 0.12.1 → 0.15.3（`adb install -r`。SHA256SUMS と署名を照合） | `adb uninstall app.thetahatch.tvhome` |
+| 2026-12-24 | TVhome 0.15.3 → 0.16.0（`adb install -r`。SHA256SUMS と署名を照合） | `adb uninstall app.thetahatch.tvhome` |
 | 2026-12-24 | 調べる間、音量（STREAM_MUSIC）を 0 に（利用者の頼み。前の値は控えられなかった） | リモコンの音量＋ |
 | 2026-12-24 | 試験アプリ `app.thetahatch.lab` を入れて消した | （済み） |
 | — | 変えていない：`secure sleep_timeout=86400000`（操作が 24 時間無いと電源オフ。節電の安全策として残した） | — |
@@ -141,7 +142,13 @@
   - 映る：`gpu-dumb-mode=yes`、`vo=gpu-next`、`vo=mediacodec_embed`
   - `gpu-dumb-mode=yes`＋`hwdec=mediacodec` で 1920×816 が 23.97 コマ/秒（最大の間 50ms）。`mediacodec-copy` は 7 コマ/秒で使えない → **0.16.0 で `gpu-dumb-mode` に**（この機種だけ）
 - 0.15.3 で 2 回目に再生したとき、`:video` のプロセスが落ちた（hwui の「GL errors!」）。0.16.0 では再生の画面の文字をソフトで描く（`hardwareAccelerated=false`）
-- NAS の映画のフォルダにはポスターの絵が無い（動画と `.nfo` だけ）。サムネは動画の 1 コマから作る（0.16.0。実機では**未確認**）
+- NAS の映画のフォルダにはポスターの絵が無い（動画と `.nfo` だけ）。サムネは動画の 1 コマから作る（0.16.0）
+- **0.16.0 を入れて確かめた（2026-12-24、音量 0）**：
+  - 0.15.3 で真っ黒だった映画（mp4、H.264）が映る。23.97 コマ/秒、最大の間 50ms。戻ってもう一度開いても落ちず、続きから始まる
+  - wmv（WMV1、640×480）も映る。ソフトの解読で 29.96 コマ/秒
+  - 映画の棚（486 個）：25 秒で 10 枚あまりのサムネができた。**wmv・flv はサムネを作れない**（Android の `MediaMetadataRetriever` が読めない。クラッパーの絵のまま。再生はできる）
+  - 覚えた一覧：開き直すと 2〜3 秒で出る（撮る分の遅れも含む。「よみこみ中」が一瞬見える）
+  - 左の棚：左 → 上で、右の中身が変わる。戻るとホームは「えいが」のまま
 - TVhome が 0.12.1 のまま更新されていなかった。確認なしの更新は Android 12 から（`UpdateHub` の `setRequireUserAction` は sdk 31 以上）で、このテレビは Android 11 なので確認待ちになる見込み
 
 ## メモ
