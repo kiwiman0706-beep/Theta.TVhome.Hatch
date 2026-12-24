@@ -6,6 +6,10 @@ on:
     branches-ignore: [main]
   pull_request:
 
+# テストで使う部品の取り先。Maven Central が混んで断る（429）ことがあるため、Google のミラーにする
+env:
+  ROBOLECTRIC_REPO: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   build:
     runs-on: ubuntu-latest
