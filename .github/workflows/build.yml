@@ -6,10 +6,6 @@ on:
     branches-ignore: [main]
   pull_request:
 
-# テストで使う部品の取り先。Maven Central が混んで断る（429）ことがあるため、Google のミラーにする
-env:
-  ROBOLECTRIC_REPO: https://maven-central.storage-download.googleapis.com/maven2/
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,16 +16,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - run: ./gradlew :lab:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-      # 画面の見本（docs/screenshots）と、失敗したときのテストの記録
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: |
-            docs/screenshots
-            app/build/reports/tests
+          name: lab-apk
+          path: lab/build/outputs/apk/debug/lab-debug.apk

@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ThetaTVhomeHatch"
 include(":app")
+
+include(":lab")
