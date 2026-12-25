@@ -10,6 +10,7 @@ import android.media.ImageReader
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import dev.jdtech.mpv.MPVLib
 import java.io.ByteArrayOutputStream
 
@@ -24,7 +25,7 @@ class FrameProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return null
         if (method != METHOD || arg == null) return null
-        val jpeg = synchronized(LOCK) { runCatching { frame(ctx, arg) }.getOrNull() } ?: return null
+        val jpeg = synchronized(LOCK) { runCatching { frame(ctx, arg) }.onFailure { Log.w("FrameProvider", "コマを取れない：$it") }.getOrNull() } ?: return null
         return Bundle().apply { putByteArray(KEY, jpeg) }
     }
 
@@ -38,6 +39,7 @@ class FrameProvider : ContentProvider() {
             mapOf(
                 "config" to "no", "vo" to "gpu", "gpu-context" to "android", "opengl-es" to "yes",
                 "gpu-dumb-mode" to "yes", // 真っ黒になる機種がある（VideoActivity と同じ）。小さな絵なので、どの機種でも簡単な描き方でよい
+                "egl-output-format" to "rgba8", // 面と同じ 8 ビット。まかせると 10 ビットを選ぶ機種（R4-SH）があり、読めない
                 "hwdec" to "no", // テレビの動画の部品を取らない
                 "aid" to "no", "sid" to "no", "pause" to "yes",
                 "start" to "10%", "hr-seek" to "no", // 冒頭は黒やロゴが多い
