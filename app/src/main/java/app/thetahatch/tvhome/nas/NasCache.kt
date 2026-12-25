@@ -31,15 +31,18 @@ class NasCache(context: Context) {
         }
     }
 
-    /** 覚えた絵。null＝まだ、空＝前に作れなかった（3 日は試さない）。 */
+    /** 覚えた絵。null＝まだ、空＝前に作れなかった（3 日は試さない）。0 バイトは 0.16.0 の印で、wmv・flv を試し直すため「まだ」と見る。 */
     fun thumb(key: String): ByteArray? = runCatching {
         val f = File(thumbs, name(key))
         when {
             !f.exists() -> null
-            f.length() == 0L && System.currentTimeMillis() - f.lastModified() > 3 * 86_400_000L -> null
+            f.length() == 0L -> null
+            f.length() == NONE.size.toLong() -> if (System.currentTimeMillis() - f.lastModified() > 3 * 86_400_000L) null else ByteArray(0)
             else -> f.readBytes()
         }
     }.getOrNull()
+
+    fun putNoThumb(key: String) = putThumb(key, NONE)
 
     fun putThumb(key: String, jpeg: ByteArray) {
         runCatching {
@@ -66,6 +69,7 @@ class NasCache(context: Context) {
     }
 
     companion object {
+        private val NONE = byteArrayOf(0)
         const val FRESH_MS = 3_600_000L
 
         fun encode(l: Listing): String {

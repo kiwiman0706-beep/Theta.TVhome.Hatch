@@ -66,6 +66,8 @@ class HomeState(private val app: TvHomeApp) {
     val dsm by lazy { Dsm(store) }
     val music by lazy { Music(app, dsm) }
     private val nasCache by lazy { NasCache(app) }
+    /** 動画の 1 コマを mpv で（別のプロセス）。取れなければ null。 */
+    fun videoFrame(url: String): ByteArray? = app.thetahatch.tvhome.video.FrameProvider.grab(app, url)
     val covers by lazy { Covers(this, nasCache) }
     /** クロスバーで選んでいるところ（ほかの画面から戻ったときに同じ場所を出す）。 */
     val barCat = androidx.compose.runtime.mutableIntStateOf(1)

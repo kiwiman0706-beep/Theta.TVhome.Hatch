@@ -14,7 +14,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * 一覧に出す小さな絵。
- * えいが：作品のフォルダの poster.jpg など → NAS が作った縮小版 → 無ければ動画の途中の 1 コマ（テレビで作る）。
+ * えいが：作品のフォルダの poster.jpg など → NAS が作った縮小版 → 無ければ動画の途中の 1 コマ（テレビで作る。Android の部品が読めない wmv・flv などは mpv で）。
  * 作った絵はテレビに覚える。コマを作るのは一度に 1 つ、再生中は休む（テレビの動画の部品を取り合わないように）。
  */
 class Covers(private val st: HomeState, private val cache: NasCache) {
@@ -37,11 +37,11 @@ class Covers(private val st: HomeState, private val cache: NasCache) {
             delay(150) // すばやく送っている間の分は読まない
             val src = runCatching { source(kind, e) }.getOrElse { return@withContext null } // 届かないとき：次にまた
             val bmp = src?.let { s ->
-                images.withPermit { image(s) } ?: if (isVideo(s)) frames.withPermit { waitTurn(); frame(s) } else null
+                images.withPermit { image(s) } ?: if (isVideo(s)) frames.withPermit { waitTurn(); frame(s) ?: run { waitTurn(); mpvFrame(s) } } else null
             }
             // 作れなかったことも覚える（毎回試さない）。ただし NAS に届いているときだけ
             if (bmp != null) cache.putThumb(key, jpeg(bmp))
-            else if (src == null || runCatching { st.dsm.list(src.substringBeforeLast('/')) }.isSuccess) cache.putThumb(key, ByteArray(0))
+            else if (src == null || runCatching { st.dsm.list(src.substringBeforeLast('/')) }.isSuccess) cache.putNoThumb(key)
             bmp?.also { memory.put(key, it) }
         }
     }
@@ -73,6 +73,11 @@ class Covers(private val st: HomeState, private val cache: NasCache) {
             r.getScaledFrameAtTime(frameAt(ms) * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, W, W * 9 / 16)
         } catch (_: Exception) { null } finally { runCatching { r.release() } }
     }
+
+    /** mpv で取る（別のプロセス。落ちたら null）。 */
+    private fun mpvFrame(path: String): Bitmap? = runCatching {
+        st.videoFrame(st.dsm.downloadUrl(path))?.let { Pictures.decode(it, W, W) }
+    }.getOrNull()
 
     private fun jpeg(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
 
