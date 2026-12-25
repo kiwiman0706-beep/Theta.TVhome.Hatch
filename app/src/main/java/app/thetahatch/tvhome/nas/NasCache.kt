@@ -1,6 +1,7 @@
 package app.thetahatch.tvhome.nas
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -28,7 +29,7 @@ class NasCache(context: Context) {
             lists.mkdirs()
             write(File(lists, name("$base|$dir")), encode(Listing(items, System.currentTimeMillis())).toByteArray())
             trim(lists, 2_000, Long.MAX_VALUE)
-        }
+        }.onFailure { Log.w("NasCache", "一覧を保存できない：$it") }
     }
 
     /** 覚えた絵。null＝まだ、空＝前に作れなかった（3 日は試さない）。0 バイトは 0.16.0 の印で、wmv・flv を試し直すため「まだ」と見る。 */
@@ -49,12 +50,13 @@ class NasCache(context: Context) {
             thumbs.mkdirs()
             write(File(thumbs, name(key)), jpeg)
             trim(thumbs, 6_000, 100L * 1024 * 1024)
-        }
+        }.onFailure { Log.w("NasCache", "絵を保存できない：$it") }
     }
 
     /** 書きかけのファイルを読まないように、別の名前で書いてから置きかえる。 */
     private fun write(f: File, bytes: ByteArray) {
-        val tmp = File.createTempFile("w", ".tmp", f.parentFile)
+        // 名前の頭は 3 文字以上（短いと例外。0.16.0 は "w" で、一度も保存できていなかった）
+        val tmp = File.createTempFile("nas", ".tmp", f.parentFile)
         tmp.writeBytes(bytes)
         if (!tmp.renameTo(f)) tmp.delete()
     }
