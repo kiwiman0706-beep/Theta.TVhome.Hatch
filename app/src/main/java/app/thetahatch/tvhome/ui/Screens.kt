@@ -96,6 +96,7 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
     var placeQuery by remember { mutableStateOf("") }
     var places by remember { mutableStateOf<List<Place>>(emptyList()) }
     var placeMsg by remember { mutableStateOf<String?>(null) }
+    var askPlace by remember { mutableStateOf(false) }
     // 文字を入れる（見出し・キー・伏せ字）
     var textAsk by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     val scope = rememberCoroutineScope()
@@ -110,6 +111,18 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
             if (key.startsWith("nas.")) { app.state.dsm.reset(); app.state.refreshShelves(force = true) }
             textAsk = null; changed()
         }, { textAsk = null })
+        return
+    }
+    if (askPlace) {
+        TextPrompt("天気の ちいき（地名で さがす）", "", false, { v ->
+            askPlace = false
+            placeQuery = v.trim()
+            if (placeQuery.isNotEmpty()) scope.launch {
+                placeMsg = "さがしています…"
+                places = runCatching { withContext(Dispatchers.IO) { Weather.search(placeQuery) } }.getOrElse { placeMsg = "さがせません：${it.message}"; emptyList() }
+                if (places.isNotEmpty()) placeMsg = null else if (placeMsg == "さがしています…") placeMsg = "見つかりません"
+            }
+        }, { askPlace = false })
         return
     }
     Page("せってい", first) {
@@ -156,24 +169,8 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
 
         item { SectionTitle("天気") }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    placeQuery, { placeQuery = it }, singleLine = true,
-                    textStyle = TextStyle(color = p.fg, fontSize = 24.sp), cursorBrush = SolidColor(p.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        scope.launch {
-                            placeMsg = "さがしています…"
-                            places = runCatching { withContext(Dispatchers.IO) { Weather.search(placeQuery) } }.getOrElse { placeMsg = "さがせません：${it.message}"; emptyList() }
-                            if (places.isNotEmpty()) placeMsg = null else if (placeMsg == "さがしています…") placeMsg = "見つかりません"
-                        }
-                    }),
-                    modifier = Modifier.width(560.dp).fieldKeys().border(2.dp, p.line).padding(16.dp),
-                    decorationBox = { inner -> if (placeQuery.isEmpty()) T("地名（例：横浜）→ 決定で検索", size = 22.sp, color = p.muted); inner() },
-                )
-                Spacer(Modifier.width(20.dp))
-                T("いま：" + (Place.decode(s.weatherPlace)?.name?.ifEmpty { "設定済み" } ?: "なし"), size = 22.sp, color = p.muted)
-            }
+            RowButton("天気の ちいき", Place.decode(s.weatherPlace)?.name?.ifEmpty { "設定済み" } ?: "なし", onClick = { askPlace = true },
+                note = "ボタンを押すと 地名を 入れられます（例：横浜）。出てきた 候補から えらぶ")
         }
         placeMsg?.let { m -> item { T(m, size = 20.sp, color = p.muted) } }
         items(places) { pl -> RowButton(pl.name, "%.2f, %.2f".format(pl.lat, pl.lon), onClick = { s.weatherPlace = pl.encode(); places = emptyList(); changed() }) }

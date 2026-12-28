@@ -176,7 +176,7 @@ class VideoActivity : Activity() {
     }
 
     companion object {
-        private val SIMPLE_GPU = setOf("R4-SH")
+        private val SIMPLE_GPU = setOf("R4-SH", "AQUOS-TVJ21-2")
         const val EXTRA_URL = "url"
         const val EXTRA_TITLE = "title"
         const val EXTRA_PATH = "path"
