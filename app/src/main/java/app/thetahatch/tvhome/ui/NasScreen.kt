@@ -134,7 +134,7 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
         path == null && mode == "recent" -> "さいきん ついか"
         path == null -> "さがす：$query"
         path == root -> kind.label
-        else -> label(kind, path.trimEnd('/').substringAfterLast('/'), true)
+        else -> nasLabel(kind, path.trimEnd('/').substringAfterLast('/'), true)
     }
 
     fun open(e: NasEntry) {
@@ -144,11 +144,11 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
         scope.launch {
             runCatching {
                 when (kind) {
-                    Kind.MUSIC -> st.music.playFolder(dir, label(kind, dir.substringAfterLast('/'), true), siblings, siblings.indexOf(e).coerceAtLeast(0), if (path != null) MusicLib.cover(all) else null)
+                    Kind.MUSIC -> st.music.playFolder(dir, nasLabel(kind, dir.substringAfterLast('/'), true), siblings, siblings.indexOf(e).coerceAtLeast(0), if (path != null) MusicLib.cover(all) else null)
                     Kind.VIDEO -> {
                         val url = withContext(Dispatchers.IO) { st.dsm.downloadUrl(e.path) }
                         st.covers.paused = true
-                        viewer.launch(Intent(ctx, VideoActivity::class.java).putExtra(VideoActivity.EXTRA_URL, url).putExtra(VideoActivity.EXTRA_TITLE, label(kind, e.name, false))
+                        viewer.launch(Intent(ctx, VideoActivity::class.java).putExtra(VideoActivity.EXTRA_URL, url).putExtra(VideoActivity.EXTRA_TITLE, nasLabel(kind, e.name, false))
                             .putExtra(VideoActivity.EXTRA_PATH, e.path).putExtra(VideoActivity.EXTRA_START, app.store.mark(e.path)))
                     }
                     Kind.BOOK -> {
@@ -217,7 +217,7 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
             list.isEmpty() -> { { T(if (path != null) "まだ ありません" else if (indexing[kind] != null) "しらべおわるまで まってね" else if (mode == "search") "みつかりません" else "まだ ありません", size = 18.sp, color = p.muted) } }
             else -> null
         },
-        label = { label(kind, it.name, it.dir) },
+        label = { nasLabel(kind, it.name, it.dir) },
         sub = { e ->
             marks // 見たところが変わったら書き直す
             val mark = if (e.dir) 0.0 else app.store.mark(e.path)
@@ -239,7 +239,7 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
 }
 
 /** 見せる名前：えいがは「題名 (年)」→ 題名、「Season 01」→「シーズン 1」、話は「3 話 サブタイトル」。 */
-private fun label(kind: Kind, name: String, dir: Boolean): String = when {
+internal fun nasLabel(kind: Kind, name: String, dir: Boolean): String = when {
     kind == Kind.VIDEO && dir -> Names.season(name) ?: Names.work(kind.shelfName(name)).first
     kind == Kind.VIDEO -> Names.episode(name)
     dir -> kind.shelfName(name)

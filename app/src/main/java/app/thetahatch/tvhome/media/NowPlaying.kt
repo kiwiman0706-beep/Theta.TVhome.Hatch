@@ -83,6 +83,17 @@ object NowPlaying {
         )
     }
 
+    /** ほかのアプリの再生の位置を動かす（できなければ false）。ms は絶対。 */
+    fun seekTo(ms: Long): Boolean {
+        val c = controller ?: return false
+        if ((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO == 0L) return false
+        c.transportControls.seekTo(ms.coerceAtLeast(0)); return true
+    }
+
+    /** いまの位置（ミリ秒。進んだ分も足す）。 */
+    fun position(p: Playing, now: Long = System.currentTimeMillis()): Long =
+        if (p.playing) p.position + (now - p.at) else p.position
+
     /** 試験用。 */
     fun setForTest(p: Playing?) { _state.value = p }
 

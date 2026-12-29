@@ -41,6 +41,7 @@ class TvHomeApp : Application(), Configuration.Provider {
         UpdateWorker.schedule(this)
         runCatching { app.thetahatch.tvhome.data.NetStatus.start(this) }
         runCatching { app.thetahatch.tvhome.media.NowPlaying.start(this) }
+        runCatching { app.thetahatch.tvhome.link.PlayLink.start(this) }
         // スマホのリモコン：ネットが変わるたびに、LAN の IP で開き直す（重い処理はしない）
         scope.launch {
             app.thetahatch.tvhome.data.NetStatus.state.collect { n ->

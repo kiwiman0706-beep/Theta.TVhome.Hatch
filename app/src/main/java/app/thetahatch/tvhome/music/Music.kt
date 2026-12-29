@@ -58,6 +58,22 @@ class Music(private val context: Context, private val dsm: Dsm) {
     suspend fun toggle() { val c = controller(); withContext(Dispatchers.Main) { if (c.isPlaying) c.pause() else c.play() } }
     suspend fun next() { val c = controller(); withContext(Dispatchers.Main) { c.seekToNextMediaItem() } }
     suspend fun prev() { val c = controller(); withContext(Dispatchers.Main) { c.seekToPreviousMediaItem() } }
+    /** 位置（ミリ秒、絶対）。 */
+    suspend fun seekTo(ms: Long) { val c = controller(); withContext(Dispatchers.Main) { c.seekTo(ms.coerceAtLeast(0)) } }
+    suspend fun skip(ms: Long) { val c = controller(); withContext(Dispatchers.Main) { c.seekTo((c.currentPosition + ms).coerceAtLeast(0)) } }
+
+    /** いまの曲（鳴らしていなければ null）。つないでいないときはつながない（軽く）。 */
+    suspend fun snapshot(): app.thetahatch.tvhome.media.Playing? {
+        val c = controller?.takeIf { it.isConnected } ?: return null
+        return withContext(Dispatchers.Main) {
+            val m = c.mediaMetadata
+            val title = m.title?.toString()
+            if (title.isNullOrBlank() || c.playbackState == Player.STATE_IDLE) null else
+                app.thetahatch.tvhome.media.Playing(title, listOfNotNull(m.artist?.toString(), m.albumTitle?.toString()).filter { it.isNotBlank() }.joinToString(" ・ "),
+                    null, context.packageName, "おんがく", c.isPlaying, c.currentPosition, c.duration.coerceAtLeast(0), System.currentTimeMillis())
+        }
+    }
+
     suspend fun stop() { val c = controller(); withContext(Dispatchers.Main) { c.stop(); c.clearMediaItems() } }
 
     /** 自分の再生を左上に（通知へのアクセスが無くても出るように）。 */

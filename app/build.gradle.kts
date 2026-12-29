@@ -21,8 +21,8 @@ android {
         applicationId = "app.thetahatch.tvhome"
         minSdk = 28
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.16.3"
+        versionCode = 27
+        versionName = "0.17.0"
         // テレビは ARM（AQUOS は 64 ビット、R4-SH は 32 ビット）。x86 は入れない（APK を小さく）
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }

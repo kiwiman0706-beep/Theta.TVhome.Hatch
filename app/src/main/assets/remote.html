@@ -1,0 +1,204 @@
+<!doctype html><html lang=ja><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><meta name=theme-color content="#0c0e12"><title>TVhome リモコン</title>
+<!-- スマホのリモコン（Remote.kt が出す）。リモコン・さがす・ライブラリ・いま の 4 つ。見本は docs/mock/phone-remote.html -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px system-ui,sans-serif;background:#0c0e12;color:#eceff3;max-width:480px;margin:auto;padding-bottom:84px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+h1{font-size:13px;color:#8a93a0;font-weight:500;letter-spacing:.1em;margin:0}
+#bar{display:none;gap:10px;align-items:center;margin:6px 16px 10px;padding:8px 10px;border-radius:12px;background:#161a21;font-size:13px}
+#bar .art{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#3a5,#147);display:grid;place-items:center;flex:none}
+#bar .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line{height:3px;background:#2a303a;border-radius:2px;margin-top:5px}.line i{display:block;height:100%;width:0;background:#ff8a1f;border-radius:2px}
+button{border:0;border-radius:14px;background:#1a1f27;color:#eceff3;font-size:18px;padding:14px 0;touch-action:manipulation;font-family:inherit}
+button:active{background:#ff8a1f;color:#1a0f05}
+section{display:none;padding:0 16px}section.on{display:block}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.pad button{height:72px;font-size:26px}
+.ok{background:#ff8a1f;color:#1a0f05;font-weight:700;border-radius:50%}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.row4{grid-template-columns:repeat(4,1fr)}
+.box{display:flex;gap:8px;margin:10px 0}.box button{padding:0 16px}
+input{flex:1;padding:12px;font-size:16px;border-radius:10px;border:1px solid #333;background:#161a21;color:#eceff3;min-width:0}
+.sub{color:#8a93a0;font-size:12px;margin:4px 0 12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:#10141a;border-top:1px solid #222}
+nav div{display:flex;max-width:480px;width:100%}
+nav button{flex:1;border-radius:0;background:none;font-size:11px;color:#8a93a0;padding:8px 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:21px;font-weight:400}nav button.on{color:#ff8a1f}nav button:active{background:none}
+.seg{display:flex;background:#161a21;border-radius:12px;padding:3px;margin:8px 0}
+.seg button{flex:1;font-size:13px;padding:8px 0;background:none;border-radius:10px;color:#8a93a0}.seg button.on{background:#2a303a;color:#eceff3}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{font-size:12px;padding:6px 10px;border-radius:99px;background:#1a1f27;color:#8a93a0;border:1px solid #2a303a}
+.chip.on{color:#eceff3;border-color:#ff8a1f}
+.kind{font-size:11px;color:#8a93a0;letter-spacing:.1em;margin:14px 0 6px}
+.res{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:#161a21;margin-bottom:6px}
+.th{width:54px;height:54px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:22px;background:#232a35;overflow:hidden;position:relative}
+.th img,.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.res .t{font-size:15px;word-break:break-all}.res .m{font-size:12px;color:#8a93a0;margin-top:2px}
+.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.bd{font-size:11px;padding:4px 8px;border-radius:6px;font-weight:600;background:#2a303a;color:#eceff3}
+.bd.netflix{background:#e50914}.bd.prime{background:#00a8e1}.bd.unext{background:#111;border:1px solid #555}.bd.abema{background:#2cc84d;color:#062}
+.bd.disney{background:#113ccf}.bd.hulu{background:#1ce783;color:#062}.bd.tver{background:#1e4fbf}.bd.youtube{background:#c00}
+.shelves{display:flex;gap:6px;overflow-x:auto;margin:8px -16px 10px;padding:0 16px}
+.shelves button{flex:none;font-size:13px;padding:8px 12px;border-radius:99px}.shelves button.on{background:#eceff3;color:#0c0e12}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{border-radius:10px;overflow:hidden;background:#161a21}
+.card .p{aspect-ratio:2/3;display:grid;place-items:center;font-size:28px;position:relative;background:#232a35}
+.card .n{font-size:12px;padding:6px 6px 8px;line-height:1.3;word-break:break-all}.card .m{font-size:11px;color:#ff8a1f;padding:0 6px 6px}
+.crumb{display:flex;gap:8px;align-items:center;margin:6px 0}.crumb button{font-size:13px;padding:8px 12px}.crumb span{font-size:13px;color:#8a93a0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play{text-align:center;padding-top:6px}
+.cover{width:62%;aspect-ratio:1;margin:8px auto 14px;border-radius:16px;background:linear-gradient(135deg,#3a5,#147);display:grid;place-items:center;font-size:56px}
+.play .t{font-size:19px;font-weight:600}.play .m{font-size:13px;color:#8a93a0;margin:4px 0 16px}
+input[type=range]{width:100%;accent-color:#ff8a1f;padding:0;border:0;background:none}
+.times{display:flex;justify-content:space-between;font-size:12px;color:#8a93a0;margin:2px 0 14px}
+.ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.ctl button{font-size:15px;padding:14px 0}
+.ctl .big{background:#ff8a1f;color:#1a0f05;font-size:22px}
+.note{font-size:12px;color:#8a93a0;background:#161a21;border-radius:10px;padding:10px;margin:12px 0}
+.empty{color:#8a93a0;font-size:14px;padding:20px 0;text-align:center}
+#apps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#apps button{font-size:15px;padding:14px 6px}
+#msg{position:fixed;left:16px;right:16px;bottom:84px;padding:12px;border-radius:10px;background:#2a303a;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:448px;margin:auto}
+</style>
+<header><h1>THETA // TVHOME</h1></header>
+<div id=bar><div class=art id=barArt>▶</div><div style="flex:1;min-width:0"><div class=tt id=barT></div><div class=line><i id=barL></i></div></div><span id=barP></span></div>
+
+<section id=s-remote class=on>
+<div class=row><button data-a=back>↩ もどる</button><button data-a=home>⌂ ホーム</button><button data-a=menu>☰ メニュー</button></div>
+<div class=pad><span></span><button data-a=up>▲</button><span></span><button data-a=left>◀</button><button class=ok data-a=ok>OK</button><button data-a=right>▶</button><span></span><button data-a=down>▼</button><span></span></div>
+<div class="row row4"><button data-a=prev>⏮</button><button data-a=play>⏯</button><button data-a=next>⏭</button><button data-a=voice>🎤</button></div>
+<div class=row><button data-a=voldown>🔉 −</button><button data-a=mute>🔇</button><button data-a=volup>🔊 ＋</button></div>
+<div class=box><input id=q placeholder="きくこと・いれる もじ" enterkeyhint=send><button id=ask>きく</button></div>
+<div class=box style="margin-top:0"><button id=type style="flex:1;font-size:14px;padding:10px">テレビの 入力欄に いれる</button></div>
+<p class=sub>きく：Gemini で しらべる・「あした 3じに はいしゃの よてい いれて」なども。🎤：テレビの マイクで きく</p>
+<div class=kind>テレビで ひらく</div>
+<div class=box><input id=url type=url placeholder="URL（https://…）" enterkeyhint=go><button id=urlGo>ひらく</button></div>
+<p class=sub>YouTube の URL は YouTube で。ほかは テレビの ブラウザで ひらきます</p>
+<div class=kind>アプリ・入力</div>
+<div id=apps></div>
+</section>
+
+<section id=s-search>
+<div class=box><input id=sq placeholder="なまえで さがす" enterkeyhint=search><button id=sGo>🔍</button></div>
+<div class=seg id=sMode><button class=on data-m=home>うちの中</button><button data-m=sub>はいしん（サブスク）</button></div>
+<div id=r-home>
+<div class=chips id=kinds></div>
+<div id=homeRes><p class=empty>えいが・おんがく・ほん・しゃしん・ろくが を まとめて さがします</p></div>
+</div>
+<div id=r-sub style="display:none">
+<div class=chips id=svc></div>
+<p class=sub>えらんだ サービスだけ さがします（日本の配信）。バッジを おすと、テレビで その アプリを ひらいて 題名を さがします</p>
+<div id=subRes></div>
+</div>
+</section>
+
+<section id=s-lib>
+<div class=seg id=lKind></div>
+<div class=shelves id=shelves></div>
+<div class=crumb id=crumb style="display:none"><button id=up>↑ もどる</button><span id=here></span></div>
+<div id=libAll style="display:none;margin-bottom:8px"><button id=playAll style="width:100%;font-size:14px;padding:10px">▶ ぜんぶ</button></div>
+<div class=grid id=grid></div>
+<p class=sub id=libNote>テレビが おぼえている 一覧を 出します。おすと テレビで はじまります</p>
+</section>
+
+<section id=s-now>
+<div class=play id=nowBox>
+<div class=cover id=nowArt>▶</div>
+<div class=t id=nowT>なにも さいせい していません</div><div class=m id=nowS></div>
+<div id=seekBox><input type=range min=0 max=100 value=0 step=1 id=seek>
+<div class=times><span id=cur>0:00</span><span id=dur>0:00</span></div></div>
+<div class=ctl><button data-a=prev>⏮</button><button id=back10>−10</button><button class=big id=pp>⏯</button><button id=fwd30>＋30</button><button data-a=next>⏭</button></div>
+<div class=row id=vrow><button id=subB style="font-size:14px">字幕</button><button id=audB style="font-size:14px">音声</button><button id=stopB style="font-size:14px">⏹ とめる</button></div>
+<div class=row><button data-a=voldown>🔉 −</button><button data-a=mute>🔇</button><button data-a=volup>🔊 ＋</button></div>
+</div>
+<div class=note id=nowNote>スライダーで うごかせるのは TVhome の えいが・おんがく（と、うごかせる アプリ）。ほかは「−10 / ＋30」を 早送り・巻き戻しの キーとして おくります</div>
+</section>
+
+<nav><div>
+<button class=on data-tab=remote><b>🎮</b>リモコン</button>
+<button data-tab=search><b>🔍</b>さがす</button>
+<button data-tab=lib><b>📚</b>ライブラリ</button>
+<button data-tab=now><b>▶</b>いま</button>
+</div></nav>
+<div id=msg></div>
+<script>
+const T=new URLSearchParams(location.search).get('t');const $=id=>document.getElementById(id);const M=$('msg');let mt;
+const KINDS=[['video','えいが','🎬'],['music','おんがく','🎵'],['book','ほん','📚'],['photo','しゃしん','🖼'],['rec','ろくが','📼']];
+const ICON=Object.fromEntries(KINDS.map(k=>[k[0],k[2]]));
+function say(s){if(!s)return;M.textContent=s;M.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>M.style.opacity=0,2500)}
+function send(a,v){navigator.vibrate&&navigator.vibrate(8);return fetch('/a?t='+T,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'a='+a+(v!=null?'&v='+encodeURIComponent(v):'')}).then(r=>r.text()).then(s=>{say(s);setTimeout(now,600);return s}).catch(()=>say('テレビに とどきません（家の Wi-Fi？）'))}
+function get(p){return fetch(p+(p.includes('?')?'&':'?')+'t='+T).then(r=>r.json())}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function thumbOk(x){return x.k=='video'||(x.k=='music'&&x.d)||(x.k=='photo'&&!x.d)}
+function thumb(box,x){box.textContent=x.d&&x.k!='video'&&x.k!='rec'?'📁':ICON[x.k]||'📄';if(!thumbOk(x))return;
+ const i=new Image();i.loading='lazy';i.onerror=()=>i.remove();i.src='/thumb?t='+T+'&k='+x.k+'&p='+encodeURIComponent(x.p)+'&m='+(x.m||0)+'&d='+(x.d?1:0);box.appendChild(i)}
+function fmt(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0')}
+// タブ
+let tabNow='remote';
+function tab(n){tabNow=n;document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id=='s-'+n));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab==n));scrollTo(0,0);if(n=='lib'&&!libLoaded)lib('video','');now()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('bar').onclick=()=>tab('now');
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>send(b.dataset.a));
+// リモコン
+const q=$('q');$('ask').onclick=()=>{send('ask',q.value);q.value=''};$('type').onclick=()=>send('type',q.value);
+q.onkeydown=e=>{if(e.key==='Enter'){send('ask',q.value);q.value=''}};
+$('urlGo').onclick=()=>send('url',$('url').value);$('url').onkeydown=e=>{if(e.key==='Enter')send('url',$('url').value)};
+get('/apps').then(l=>{const d=$('apps');l.forEach(x=>{const b=el('button',null,(x.icon?x.icon+' ':'')+x.label);b.onclick=()=>send('open',x.id);d.appendChild(b)})}).catch(()=>{});
+// さがす
+let sMode='home',found=[],kindOn=new Set(KINDS.map(k=>k[0]));
+KINDS.forEach(k=>{const c=el('span','chip on',k[1]);c.onclick=()=>{c.classList.toggle('on');kindOn.has(k[0])?kindOn.delete(k[0]):kindOn.add(k[0]);showFound()};$('kinds').appendChild(c)});
+document.querySelectorAll('#sMode button').forEach(b=>b.onclick=()=>{sMode=b.dataset.m;document.querySelectorAll('#sMode button').forEach(x=>x.classList.toggle('on',x==b));$('r-home').style.display=sMode=='home'?'':'none';$('r-sub').style.display=sMode=='sub'?'':'none';if($('sq').value.trim())search()});
+$('sGo').onclick=search;$('sq').onkeydown=e=>{if(e.key==='Enter'){$('sq').blur();search()}};
+function row(x,onclick){const r=el('div','res');const th=el('div','th');thumb(th,x);const b=el('div');b.style.minWidth=0;b.appendChild(el('div','t',x.n));if(x.s)b.appendChild(el('div','m',x.s));r.append(th,b);r.onclick=onclick;return r}
+function search(){const s=$('sq').value.trim();if(!s)return;if(sMode=='sub')return subs(s);
+ $('homeRes').replaceChildren(el('p','empty','さがしています…'));
+ get('/find?q='+encodeURIComponent(s)).then(o=>{if(o.error)return $('homeRes').replaceChildren(el('p','empty',o.error));found=o.items;showFound(o.building)}).catch(()=>$('homeRes').replaceChildren(el('p','empty','テレビに とどきません')))}
+function showFound(building){const d=$('homeRes');d.replaceChildren();let n=0;
+ KINDS.forEach(k=>{if(!kindOn.has(k[0]))return;const l=found.filter(x=>x.k==k[0]);if(!l.length)return;d.appendChild(el('div','kind',k[1]+'（'+l.length+'）'));
+  l.forEach(x=>{n++;d.appendChild(row(x,()=>x.d?(tab('lib'),lib(x.k,x.p)):send('start',x.k+'|'+x.p)))})});
+ if(!n)d.appendChild(el('p','empty',building?'テレビが NAS を しらべています。すこし まってから もういちど':'みつかりません'))}
+// はいしん
+let svcOn=new Set(JSON.parse(localStorage.getItem('svc')||'null')||[]),svcAll=[];
+get('/services').then(o=>{svcAll=o.all;if(!localStorage.getItem('svc'))svcOn=new Set(o.installed.length?o.installed:['netflix','prime','unext']);
+ svcAll.forEach(s=>{const c=el('span','chip'+(svcOn.has(s.key)?' on':''),s.label);c.onclick=()=>{c.classList.toggle('on');svcOn.has(s.key)?svcOn.delete(s.key):svcOn.add(s.key);localStorage.setItem('svc',JSON.stringify([...svcOn]))};$('svc').appendChild(c)})}).catch(()=>{});
+const LABEL=k=>(svcAll.find(s=>s.key==k)||{label:k}).label;
+function subs(s){const d=$('subRes');d.replaceChildren(el('p','empty','しらべています…（すこし かかります）'));
+ get('/subs?q='+encodeURIComponent(s)+'&s='+[...svcOn].join(',')).then(o=>{d.replaceChildren();if(o.error)return d.appendChild(el('p','empty',o.error));
+  if(!o.items.length)d.appendChild(el('p','empty','みつかりません'));
+  o.items.forEach(x=>{const r=el('div','res');const th=el('div','th','🎬');if(x.poster){const i=new Image();i.src=x.poster;i.onerror=()=>i.remove();th.appendChild(i)}
+   const b=el('div');b.style.flex=1;b.appendChild(el('div','t',x.title));b.appendChild(el('div','m',[x.year,x.kind].filter(Boolean).join(' ・ ')));
+   const bs=el('div','badges');if(!x.offers.length)bs.appendChild(el('span','bd','えらんだ サービスには なし'));
+   x.offers.forEach(f=>{const g=el('span','bd '+f.service,LABEL(f.service)+' '+f.type);g.onclick=()=>send('sopen',f.service+'|'+x.title);bs.appendChild(g)});
+   b.appendChild(bs);r.append(th,b);d.appendChild(r)});
+  d.appendChild(el('div','note','しらべ先：'+o.source))}).catch(()=>d.replaceChildren(el('p','empty','テレビに とどきません')))}
+// ライブラリ
+let libLoaded=false,libK='video',libDir='',libRoot='',libItems=[];
+KINDS.forEach(k=>{const b=el('button',null,k[1]);b.dataset.k=k[0];b.onclick=()=>lib(k[0],'');$('lKind').appendChild(b)});
+$('up').onclick=()=>lib(libK,libUp||'');let libUp=null;
+function lib(k,dir){libLoaded=true;if(k!=libK)$('shelves').replaceChildren();libK=k;document.querySelectorAll('#lKind button').forEach(b=>b.classList.toggle('on',b.dataset.k==k));
+ $('grid').replaceChildren(el('p','empty','よみこみ中…'));
+ get('/lib?k='+k+'&d='+encodeURIComponent(dir)).then(o=>{if(o.error){$('grid').replaceChildren(el('p','empty',o.error));return}
+  const sh=$('shelves');
+  if(o.shelves){sh.replaceChildren();o.shelves.forEach(s=>{const b=el('button',null,s.n);b.dataset.p=s.p;b.onclick=()=>lib(k,s.p);sh.appendChild(b)})}
+  libDir=o.dir||dir;const btns=[...sh.querySelectorAll('button')];btns.forEach(b=>b.classList.toggle('on',b.dataset.p==libDir));
+  const onShelf=btns.some(b=>b.dataset.p==libDir);
+  libUp=k=='rec'?'':(o.up||null);
+  $('crumb').style.display=dir&&!onShelf?'flex':'none';$('here').textContent=k=='rec'?'':(libDir||'').split('/').pop();
+  libItems=o.items;const files=o.items.filter(x=>!x.d);
+  $('libAll').style.display=(k=='music'||k=='photo')&&files.length>1?'':'none';$('playAll').textContent=k=='music'?'▶ ぜんぶ ながす':'▶ スライドショー';
+  const g=$('grid');g.replaceChildren();if(!o.items.length)g.appendChild(el('p','empty','まだ ありません'));
+  o.items.forEach(x=>{const c=el('div','card');const p=el('div','p');thumb(p,x);c.append(p,el('div','n',x.n));if(x.s)c.appendChild(el('div','m',x.s));
+   c.onclick=()=>x.d?(k=='video'?openWork(x):lib(k,x.p)):send('start',x.k+'|'+x.p);g.appendChild(c)})}).catch(()=>$('grid').replaceChildren(el('p','empty','テレビに とどきません')))}
+$('playAll').onclick=()=>{const f=libItems.find(x=>!x.d);if(f)send('start',f.k+'|'+f.p)};
+// えいがの作品：中が 1 本ならすぐ、ちがえば中を見せる
+function openWork(x){send('start',x.k+'|'+x.p).then(s=>{if(s=='なかを えらんでね')lib(x.k,x.p)})}
+// いま
+let nowState={src:''},dragging=false,polled=0;
+const seek=$('seek');seek.oninput=()=>{dragging=true;$('cur').textContent=fmt(seek.value)};seek.onchange=()=>{send('seek',seek.value);dragging=false};
+$('back10').onclick=()=>send('skip',-10);$('fwd30').onclick=()=>send('skip',30);$('pp').onclick=()=>send('pause');
+$('subB').onclick=()=>send('vsub');$('audB').onclick=()=>send('vaudio');$('stopB').onclick=()=>send('stop');
+function now(){get('/now').then(o=>{nowState=o;polled=Date.now();draw()}).catch(()=>{})}
+function draw(){const o=nowState,on=!!o.src;const ic=o.src=='video'?'🎬':o.src=='music'?'🎵':'▶';
+ $('bar').style.display=on&&tabNow!='now'?'flex':'none';$('barArt').textContent=ic;$('barT').textContent=o.t||'';$('barP').textContent=o.playing?'⏸':'▶';
+ const pos=o.pos+(o.playing?(Date.now()-polled)/1000:0);$('barL').style.width=o.dur>0?Math.min(100,pos/o.dur*100)+'%':'0';
+ $('nowArt').textContent=ic;$('nowT').textContent=on?o.t:'なにも さいせい していません';$('nowS').textContent=on?o.s||'':'';
+ $('seekBox').style.display=on&&o.seek?'':'none';$('vrow').style.display=o.src=='video'?'':'none';$('pp').textContent=o.playing?'⏸':'▶';
+ if(!dragging&&o.dur>0){seek.max=Math.floor(o.dur);seek.value=Math.floor(pos);$('cur').textContent=fmt(pos);$('dur').textContent=fmt(o.dur)}}
+setInterval(()=>{if(document.hidden)return;if(Date.now()-polled>(tabNow=='now'?2000:5000))now();else draw()},1000);now();
+</script></html>

@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import app.thetahatch.tvhome.link.PlayLink
 import dev.jdtech.mpv.MPVLib
 
 /**
@@ -25,7 +26,7 @@ import dev.jdtech.mpv.MPVLib
  * ホームと**別のプロセス**（":video"）。mpv が落ちてもホームは落ちない。
  *
  * リモコン：決定・再生ボタン＝一時停止／再生、←→＝10 秒もどる／30 秒すすむ、↑＝音声（二か国語）、↓＝字幕、戻る＝おわる。
- * 終わるとき、見たところ（秒）を結果で返す（続きから）。
+ * 終わるとき、見たところ（秒）を結果で返す（続きから）。スマホのリモコンにも、1 秒ごとに位置を知らせ、位置・字幕などの指示を受ける（PlayLink）。
  */
 class VideoActivity : Activity() {
     private var mpv: MPVLib? = null
@@ -113,13 +114,36 @@ class VideoActivity : Activity() {
                 m.detachSurface()
             }
         })
+        androidx.core.content.ContextCompat.registerReceiver(this, commands, android.content.IntentFilter(PlayLink.CMD), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         tick()
+    }
+
+    /** スマホのリモコンから（ホームの本体を通って）。 */
+    private val commands = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            val m = mpv ?: return
+            val v = i.getDoubleExtra("value", 0.0)
+            when (i.getStringExtra("what")) {
+                "seek" -> m.command(arrayOf("seek", "%.1f".format(java.util.Locale.ROOT, v.coerceAtLeast(0.0)), "absolute"))
+                "skip" -> m.command(arrayOf("seek", "%.1f".format(java.util.Locale.ROOT, v)))
+                "pause" -> m.command(arrayOf("cycle", "pause"))
+                "audio" -> { m.command(arrayOf("cycle", "audio")); toast("音声を切り替えました") }
+                "sub" -> { m.command(arrayOf("cycle", "sub")); toast("字幕を切り替えました") }
+                "stop" -> { done(false); return }
+                else -> return
+            }
+            show()
+        }
+    }
+
+    private fun report(closed: Boolean = false) = runCatching {
+        PlayLink.state(this, title, intent.getStringExtra(EXTRA_PATH), pos, dur, mpv?.getPropertyBoolean("pause") == true, closed)
     }
 
     private fun tick() {
         main.postDelayed({
             if (panel.visibility == View.VISIBLE) update()
-            if (!isFinishing) tick()
+            if (!isFinishing) { report(); tick() }
         }, 1000)
     }
 
@@ -164,12 +188,16 @@ class VideoActivity : Activity() {
     private fun done(ended: Boolean) {
         if (finished) return
         finished = true
+        report(closed = true)
+        PlayLink.mark(this, intent.getStringExtra(EXTRA_PATH), if (ended) 0.0 else pos)
         setResult(RESULT_OK, Intent().putExtra(EXTRA_PATH, intent.getStringExtra(EXTRA_PATH)).putExtra(EXTRA_POS, if (ended) 0.0 else pos))
         finish()
     }
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        runCatching { unregisterReceiver(commands) }
+        if (!finished) report(closed = true)
         runCatching { mpv?.destroy() }
         mpv = null
         super.onDestroy()

@@ -1,0 +1,143 @@
+<!doctype html><html lang=ja><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><meta name=theme-color content="#0c0e12"><title>TVhome リモコン（見本）</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px system-ui,sans-serif;background:#0c0e12;color:#eceff3;max-width:480px;margin:auto;padding-bottom:84px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+h1{font-size:13px;color:#8a93a0;font-weight:500;letter-spacing:.1em;margin:0}
+.now{display:flex;gap:10px;align-items:center;margin:6px 16px 10px;padding:8px 10px;border-radius:12px;background:#161a21;font-size:13px}
+.now .art{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#3a5,#147)}
+.now .bar{height:3px;background:#2a303a;border-radius:2px;margin-top:5px}.now .bar i{display:block;height:100%;width:38%;background:#ff8a1f;border-radius:2px}
+button{border:0;border-radius:14px;background:#1a1f27;color:#eceff3;font-size:18px;padding:14px 0;touch-action:manipulation;font-family:inherit}
+button:active{background:#ff8a1f;color:#1a0f05}
+section{display:none;padding:0 16px}section.on{display:block}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.pad button{height:72px;font-size:26px}
+.ok{background:#ff8a1f;color:#1a0f05;font-weight:700;border-radius:50%}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.row4{grid-template-columns:repeat(4,1fr)}
+.box{display:flex;gap:8px;margin:10px 0}
+input{flex:1;padding:12px;font-size:16px;border-radius:10px;border:1px solid #333;background:#161a21;color:#eceff3;min-width:0}
+.sub{color:#8a93a0;font-size:12px;margin:4px 0 12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:#10141a;border-top:1px solid #222}
+nav div{display:flex;max-width:480px;width:100%}
+nav button{flex:1;border-radius:0;background:none;font-size:11px;color:#8a93a0;padding:8px 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:21px;font-weight:400}nav button.on{color:#ff8a1f}
+.seg{display:flex;background:#161a21;border-radius:12px;padding:3px;margin:8px 0}
+.seg button{flex:1;font-size:13px;padding:8px 0;background:none;border-radius:10px;color:#8a93a0}.seg button.on{background:#2a303a;color:#eceff3}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{font-size:12px;padding:6px 10px;border-radius:99px;background:#1a1f27;color:#8a93a0;border:1px solid #2a303a}
+.chip.on{color:#eceff3;border-color:#ff8a1f}
+.kind{font-size:11px;color:#8a93a0;letter-spacing:.1em;margin:14px 0 6px}
+.res{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:#161a21;margin-bottom:6px}
+.res .th{width:54px;height:54px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:22px}
+.res .t{font-size:15px}.res .m{font-size:12px;color:#8a93a0;margin-top:2px}
+.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.bd{font-size:11px;padding:3px 7px;border-radius:6px;font-weight:600}
+.nf{background:#e50914;color:#fff}.pv{background:#00a8e1;color:#fff}.un{background:#111;color:#fff;border:1px solid #555}.ab{background:#2cc84d;color:#062}.dim{opacity:.45}
+.shelves{display:flex;gap:6px;overflow-x:auto;margin:8px -16px 10px;padding:0 16px}
+.shelves button{flex:none;font-size:13px;padding:8px 12px;border-radius:99px}.shelves button.on{background:#eceff3;color:#0c0e12}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{border-radius:10px;overflow:hidden;background:#161a21}
+.card .p{aspect-ratio:2/3;display:grid;place-items:center;font-size:28px}
+.card .n{font-size:12px;padding:6px 6px 8px;line-height:1.3}
+.play{text-align:center;padding-top:6px}
+.cover{width:62%;aspect-ratio:1;margin:8px auto 14px;border-radius:16px;background:linear-gradient(135deg,#3a5,#147);display:grid;place-items:center;font-size:56px}
+.play .t{font-size:19px;font-weight:600}.play .m{font-size:13px;color:#8a93a0;margin:4px 0 16px}
+input[type=range]{width:100%;accent-color:#ff8a1f;padding:0;border:0;background:none}
+.times{display:flex;justify-content:space-between;font-size:12px;color:#8a93a0;margin:2px 0 14px}
+.ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.ctl button{font-size:15px;padding:14px 0}
+.ctl .big{background:#ff8a1f;color:#1a0f05;font-size:22px}
+.note{font-size:12px;color:#8a93a0;background:#161a21;border-radius:10px;padding:10px;margin:12px 0}
+#msg{position:fixed;left:16px;right:16px;bottom:84px;padding:12px;border-radius:10px;background:#2a303a;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:448px;margin:auto}
+.tag{position:fixed;bottom:76px;right:8px;font-size:10px;background:#ff8a1f;color:#1a0f05;padding:2px 6px;border-radius:4px}
+</style>
+<div class=tag>見本</div>
+<header><h1>THETA // TVHOME</h1><span class=sub style="margin:0">📺 つながっています</span></header>
+<div class=now onclick="tab('now')"><div class=art></div><div style="flex:1"><div>となりのトトロ</div><div class=bar><i></i></div></div><span>⏸</span></div>
+
+<!-- リモコン -->
+<section id=s-remote class=on>
+<div class=row><button>↩ もどる</button><button>⌂ ホーム</button><button>☰ メニュー</button></div>
+<div class=pad><span></span><button>▲</button><span></span><button>◀</button><button class=ok>OK</button><button>▶</button><span></span><button>▼</button><span></span></div>
+<div class="row row4"><button>⏮</button><button>⏯</button><button>⏭</button><button>🎤</button></div>
+<div class=row><button>🔉 −</button><button>🔇</button><button>🔊 ＋</button></div>
+<div class=kind>テレビで ひらく</div>
+<div class=box><input placeholder="URL（https://…）" value="https://www.nhk.or.jp/kids/"><button style="padding:0 16px" onclick="say('テレビの ブラウザで ひらきました')">ひらく</button></div>
+<p class=sub>YouTube の URL は YouTube で。ほかは テレビの ブラウザ（AQUOS は JioPages）で ひらきます。スマホの「共有」からも おくれます</p>
+<div class=box><input placeholder="きくこと・いれる もじ"><button style="padding:0 16px">きく</button></div>
+</section>
+
+<!-- さがす -->
+<section id=s-search>
+<div class=box><input id=q value="トトロ"><button style="padding:0 16px">🔍</button></div>
+<div class=seg><button class=on onclick="seg(this,'home')">うちの中</button><button onclick="seg(this,'sub')">はいしん（サブスク）</button></div>
+<div id=r-home>
+<div class=chips><span class="chip on">ぜんぶ</span><span class=chip>えいが</span><span class=chip>おんがく</span><span class=chip>ほん</span><span class=chip>しゃしん</span><span class=chip>ろくが</span></div>
+<div class=kind>えいが（NAS）</div>
+<div class=res onclick="say('テレビで さいせい します')"><div class=th style="background:#2d5a3a">🌳</div><div><div class=t>となりのトトロ</div><div class=m>▶アニメ ・ 1988 ・ 1:26:00 ・ つづきから 32:10</div></div></div>
+<div class=kind>おんがく（NAS）</div>
+<div class=res onclick="say('テレビで ながします')"><div class=th style="background:#5a4a2d">🎵</div><div><div class=t>さんぽ</div><div class=m>となりのトトロ サウンドトラック ・ 井上あずみ</div></div></div>
+<div class=res onclick="say('テレビで ながします')"><div class=th style="background:#5a4a2d">🎵</div><div><div class=t>となりのトトロ</div><div class=m>となりのトトロ サウンドトラック</div></div></div>
+<div class=kind>ほん（NAS）</div>
+<div class=res onclick="say('テレビで ひらきます')"><div class=th style="background:#2d3e5a">📕</div><div><div class=t>となりのトトロ フィルムコミック 1</div><div class=m>▶えほん ・ 172 ページ</div></div></div>
+<div class=kind>ろくが（AQUOS）</div>
+<div class=res onclick="say('テレビで さいせい します')"><div class=th style="background:#5a2d3e">📼</div><div><div class=t>金曜ロードショー「となりのトトロ」</div><div class=m>12/19（金）21:00 ・ 日本テレビ</div></div></div>
+</div>
+<div id=r-sub style="display:none">
+<div class=chips><span class="chip on">Netflix</span><span class="chip on">Prime Video</span><span class="chip on">U-NEXT</span><span class=chip>ABEMA</span><span class=chip>TVer</span><span class=chip>＋</span></div>
+<p class=sub>えらんだ サービスだけ さがします（日本の配信）。バッジを おすと、テレビで その アプリの 作品の ページを ひらきます</p>
+<div class=res><div class=th style="background:#2d5a3a">🌳</div><div style="flex:1"><div class=t>となりのトトロ</div><div class=m>1988 ・ アニメ</div>
+<div class=badges><span class="bd un" onclick="say('テレビで U-NEXT を ひらきます')">U-NEXT レンタル</span><span class="bd nf dim">Netflix なし</span><span class="bd pv dim">Prime なし</span></div></div></div>
+<div class=res><div class=th style="background:#3a2d5a">🎬</div><div style="flex:1"><div class=t>トトロの ような 作品：となりの山田くん</div><div class=m>1999 ・ アニメ</div>
+<div class=badges><span class="bd nf" onclick="say('テレビで Netflix を ひらきます')">Netflix 見放題</span><span class="bd pv" onclick="say('テレビで Prime Video を ひらきます')">Prime 見放題</span></div></div></div>
+<div class=note>しらべ方（案）：TMDB の「どこで見られるか」（JustWatch のデータ、日本）。無料の API キーが 1 つ要ります。キーが無いときは Gemini（Google 検索）で しらべます</div>
+</div>
+</section>
+
+<!-- ライブラリ -->
+<section id=s-lib>
+<div class=seg><button class=on>えいが</button><button>おんがく</button><button>ほん</button><button>しゃしん</button><button>ろくが</button></div>
+<div class=shelves><button class=on>▶アニメ</button><button>▶映画</button><button>▶ドラマ</button><button>▶こども</button><button>すべて</button></div>
+<div class=grid>
+<div class=card onclick="say('テレビで さいせい します')"><div class=p style="background:#2d5a3a">🌳</div><div class=n>となりのトトロ</div></div>
+<div class=card onclick="say('テレビで さいせい します')"><div class=p style="background:#5a3a2d">🌙</div><div class=n>かぐや姫の物語</div></div>
+<div class=card onclick="say('テレビで さいせい します')"><div class=p style="background:#2d3e5a">🏙</div><div class=n>On Your Mark</div></div>
+<div class=card><div class=p style="background:#4a2d5a">🧹</div><div class=n>魔女の宅急便</div></div>
+<div class=card><div class=p style="background:#2d5a55">🐷</div><div class=n>紅の豚</div></div>
+<div class=card><div class=p style="background:#5a552d">🎬</div><div class=n>（サムネを つくっています）</div></div>
+</div>
+<p class=sub>テレビが おぼえている 一覧を 出すので、NAS に よみに いきません。おすと テレビで はじまります（テレビは いまの 画面の ままでも OK）</p>
+</section>
+
+<!-- いま -->
+<section id=s-now>
+<div class=play>
+<div class=cover>🌳</div>
+<div class=t>となりのトトロ</div><div class=m>えいが ・ NAS ・ ▶アニメ</div>
+<input type=range min=0 max=5160 value=1930 id=seek oninput="tm()">
+<div class=times><span id=cur>32:10</span><span>1:26:00</span></div>
+<div class=ctl><button>⏮</button><button>−10</button><button class=big>⏸</button><button>＋30</button><button>⏭</button></div>
+<div class=row><button style="font-size:14px">字幕</button><button style="font-size:14px">音声</button><button style="font-size:14px">⏹ とめる</button></div>
+<div class=row><button>🔉 −</button><button>🔇</button><button>🔊 ＋</button></div>
+</div>
+<div class=note>スライダーで うごかせるのは TVhome の えいが・おんがく。録画や YouTube など ほかの アプリは「−10 / ＋30」を 早送り・巻き戻しの キーとして おくります</div>
+</section>
+
+<nav><div>
+<button class=on onclick="tab('remote',this)"><b>🎮</b>リモコン</button>
+<button onclick="tab('search',this)"><b>🔍</b>さがす</button>
+<button onclick="tab('lib',this)"><b>📚</b>ライブラリ</button>
+<button onclick="tab('now',this)"><b>▶</b>いま</button>
+</div></nav>
+<div id=msg></div>
+<script>
+const M=document.getElementById('msg');let mt;
+function say(s){M.textContent=s;M.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>M.style.opacity=0,2000)}
+function tab(n,b){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id=='s-'+n));
+ document.querySelectorAll('nav button').forEach((x,i)=>x.classList.toggle('on',['remote','search','lib','now'][i]==n));scrollTo(0,0)}
+function seg(b,w){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));
+ document.getElementById('r-home').style.display=w=='home'?'':'none';document.getElementById('r-sub').style.display=w=='sub'?'':'none'}
+function tm(){const v=+document.getElementById('seek').value;const h=Math.floor(v/3600),m=Math.floor(v%3600/60),s=v%60;
+ document.getElementById('cur').textContent=(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s).padStart(2,'0')}
+document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>{if(!b.onclick)b.onclick=()=>g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b))}));
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+</script></html>

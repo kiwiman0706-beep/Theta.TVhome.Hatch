@@ -30,7 +30,8 @@ import kotlin.concurrent.thread
  * - TVhome が前のときは TVhome にキーを渡す。ほかのアプリの上では、ユーザー補助（RemoteAccess）が入っていれば
  *   ホーム・戻る（Android 13 からは十字・決定も）。再生と音量は、どのアプリの上でも
  * - 合言葉は QR に入れる（Store の秘密 remote.token、せっていで作り直せる）。LAN の中の相手だけ受ける。HTTP（暗号化なし）
- * - 軽さ：待つだけのスレッド 1 本。ネットが変わったら開き直す
+ * - さがす（NAS・ろくが・はいしん）、ライブラリ、いま再生中（位置を動かす）、URL をテレビで（RemoteApi・Subs）。ページは assets/remote.html
+ * - 軽さ：待つだけのスレッド 1 本＋受けた分を 4 本まで（絵を作る間もボタンが止まらないように）。ネットが変わったら開き直す
  */
 object Remote {
     const val PORT = 8737
@@ -40,6 +41,9 @@ object Remote {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var boundIp: Inet4Address? = null
     private val main = Handler(Looper.getMainLooper())
+    private val workers by lazy {
+        java.util.concurrent.ThreadPoolExecutor(1, 4, 30, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(64)) { r -> Thread(r, "remote-w").apply { isDaemon = true } }
+    }
 
     fun token(app: TvHomeApp): String =
         app.store.secret("remote.token").ifEmpty { newToken(app) }
@@ -69,8 +73,7 @@ object Remote {
         thread(name = "remote", isDaemon = true) {
             while (server === ss) {
                 val sock = runCatching { ss.accept() }.getOrNull() ?: break
-                runCatching { handle(app, sock) }
-                runCatching { sock.close() }
+                runCatching { workers.execute { runCatching { handle(app, sock) }; runCatching { sock.close() } } }.onFailure { runCatching { sock.close() } }
             }
         }
     }
@@ -99,8 +102,28 @@ object Remote {
         val q = PhoneInput.parse(target.substringAfter('?', ""))
         if (q["t"] != token(app)) return reply(sock, 403, "text/html", PAGE_OLD)
         when {
-            method == "GET" && path == "/" -> reply(sock, 200, "text/html", PAGE)
+            method == "GET" && path == "/" -> reply(sock, 200, "text/html", page(app))
             method == "GET" && path == "/apps" -> reply(sock, 200, "application/json", apps(app).toString())
+            method == "GET" && path == "/find" -> json(sock) { RemoteApi.find(app, q["q"].orEmpty()) }
+            method == "GET" && path == "/lib" -> json(sock) { RemoteApi.lib(app, q["k"].orEmpty(), q["d"].orEmpty()) }
+            method == "GET" && path == "/now" -> json(sock) { RemoteApi.now(app) }
+            method == "GET" && path == "/services" -> json(sock) {
+                JSONObject().put("installed", JSONArray(Subs.installed(app).map { it.key }))
+                    .put("all", JSONArray().also { a -> Subs.SERVICES.forEach { a.put(JSONObject().put("key", it.key).put("label", it.label)) } })
+            }
+            method == "GET" && path == "/subs" -> json(sock) {
+                val s = app.store
+                val (items, source) = Subs.search(q["q"].orEmpty(), q["s"].orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
+                    s.secret("tmdb.key"), s.secret("gemini.key"), s.get("gemini.model")?.ifBlank { null } ?: "gemini-2.5-flash")
+                JSONObject().put("source", source).put("items", JSONArray().also { a -> items.forEach { t ->
+                    a.put(JSONObject().put("title", t.title).put("year", t.year).put("kind", t.kind).put("poster", t.poster)
+                        .put("offers", JSONArray().also { o -> t.offers.forEach { o.put(JSONObject().put("service", it.service).put("type", it.type)) } }))
+                } })
+            }
+            method == "GET" && path == "/thumb" -> {
+                val b = runCatching { RemoteApi.thumb(app, q["k"].orEmpty(), q["p"].orEmpty(), q["m"]?.toLongOrNull() ?: 0, q["d"] == "1") }.getOrNull()
+                if (b == null) reply(sock, 404, "text/plain", "") else replyBytes(sock, 200, "image/jpeg", b, "max-age=86400")
+            }
             method == "POST" && path == "/a" && length <= 8 * 1024 -> {
                 val buf = CharArray(length)
                 var n = 0
@@ -147,6 +170,34 @@ object Remote {
                 open(app, "home"); return ""
             }
             a in MEDIA -> { media(app, MEDIA.getValue(a)); return "" }
+            a == "start" -> return RemoteApi.play(app, v)
+            a == "seek" -> return RemoteApi.seek(app, true, v.toDoubleOrNull() ?: return "")
+            a == "skip" -> {
+                val sec = v.toDoubleOrNull() ?: return ""
+                val r = RemoteApi.seek(app, false, sec)
+                if (r == "KEY") { media(app, if (sec < 0) KeyEvent.KEYCODE_MEDIA_REWIND else KeyEvent.KEYCODE_MEDIA_FAST_FORWARD); return "" }
+                return r
+            }
+            a == "pause" -> {
+                if (PlayLink.currentVideo() != null) PlayLink.command(app, "pause")
+                else if (kotlinx.coroutines.runBlocking { app.state.music.snapshot() } != null) kotlinx.coroutines.runBlocking { app.state.music.toggle() }
+                else media(app, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                return ""
+            }
+            a == "vsub" || a == "vaudio" -> { if (PlayLink.currentVideo() == null) return "えいがの ときだけ"; PlayLink.command(app, a.drop(1)); return "" }
+            a == "stop" -> {
+                if (PlayLink.currentVideo() != null) PlayLink.command(app, "stop")
+                else if (kotlinx.coroutines.runBlocking { app.state.music.snapshot() } != null) kotlinx.coroutines.runBlocking { app.state.music.stop() }
+                else media(app, KeyEvent.KEYCODE_MEDIA_STOP)
+                return ""
+            }
+            a == "url" -> return RemoteApi.url(app, v)
+            a == "sopen" -> {
+                val key = v.substringBefore('|'); val title = v.substringAfter('|', "")
+                val i = Subs.open(app, key, title) ?: return "テレビに その アプリが ありません"
+                main.post { app.state.launch(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return "テレビで ひらきます"
+            }
             a == "volup" || a == "voldown" || a == "mute" -> {
                 val am = app.getSystemService(AudioManager::class.java) ?: return "おんりょうを かえられません"
                 am.adjustStreamVolume(AudioManager.STREAM_MUSIC, when (a) { "volup" -> AudioManager.ADJUST_RAISE; "voldown" -> AudioManager.ADJUST_LOWER; else -> AudioManager.ADJUST_TOGGLE_MUTE }, AudioManager.FLAG_SHOW_UI)
@@ -197,46 +248,20 @@ object Remote {
         runCatching { app.startActivity(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
     }
 
-    private fun reply(sock: Socket, code: Int, type: String, body: String) {
-        val b = body.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $code ${if (code == 200) "OK" else "Error"}\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${b.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    private fun reply(sock: Socket, code: Int, type: String, body: String) = replyBytes(sock, code, "$type; charset=utf-8", body.toByteArray(Charsets.UTF_8))
+
+    private fun replyBytes(sock: Socket, code: Int, type: String, b: ByteArray, cache: String = "no-store") {
+        val head = "HTTP/1.1 $code ${if (code == 200) "OK" else "Error"}\r\nContent-Type: $type\r\nContent-Length: ${b.size}\r\nCache-Control: $cache\r\nConnection: close\r\n\r\n"
         sock.getOutputStream().apply { write(head.toByteArray()); write(b); flush() }
     }
 
+    /** JSON で返す。NAS に届かないなどは {"error": …}。 */
+    private fun json(sock: Socket, f: () -> JSONObject) =
+        reply(sock, 200, "application/json", runCatching(f).getOrElse { JSONObject().put("error", it.message ?: "うまく いきません").put("items", JSONArray()) }.toString())
+
+    @Volatile private var pageCache: String? = null
+    private fun page(app: TvHomeApp) = pageCache ?: app.assets.open("remote.html").use { String(it.readBytes(), Charsets.UTF_8) }.also { pageCache = it }
+
     private const val PAGE_OLD = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><body style=\"font:16px system-ui;background:#0c0e12;color:#eee;padding:20px\">この リンクは つかえません。テレビの ホームの 右上の QR コードを もういちど 読んでください。"
 
-    /** リモコンのページ（スマホのブラウザ。外の物は読まない）。 */
-    private val PAGE = """<!doctype html><html lang=ja><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><meta name=theme-color content="#0c0e12"><title>TVhome リモコン</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;padding:16px;font:16px system-ui,sans-serif;background:#0c0e12;color:#eceff3;max-width:480px;margin:auto}
-h1{font-size:15px;color:#8a93a0;font-weight:500;letter-spacing:.08em;margin:4px 0 14px}
-button{border:0;border-radius:14px;background:#1a1f27;color:#eceff3;font-size:18px;padding:14px 0;touch-action:manipulation}button:active{background:#ff8a1f;color:#1a0f05}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.pad button{height:72px;font-size:26px}.ok{background:#ff8a1f;color:#1a0f05;font-weight:700;border-radius:50%}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.row4{grid-template-columns:repeat(4,1fr)}
-.box{display:flex;gap:8px;margin:14px 0 6px}input{flex:1;padding:12px;font-size:16px;border-radius:10px;border:1px solid #333;background:#161a21;color:#eceff3;min-width:0}
-.sub{color:#8a93a0;font-size:12px;margin:6px 0 14px}#apps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#apps button{font-size:15px;padding:14px 6px}
-#msg{position:fixed;left:16px;right:16px;bottom:16px;padding:12px;border-radius:10px;background:#2a303a;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
-</style>
-<h1>THETA // TVHOME リモコン</h1>
-<div class=row><button data-a=back>↩ もどる</button><button data-a=home>⌂ ホーム</button><button data-a=menu>☰ メニュー</button></div>
-<div class=pad><span></span><button data-a=up>▲</button><span></span><button data-a=left>◀</button><button class=ok data-a=ok>OK</button><button data-a=right>▶</button><span></span><button data-a=down>▼</button><span></span></div>
-<div class="row row4"><button data-a=prev>⏮</button><button data-a=play>⏯</button><button data-a=next>⏭</button><button data-a=voice>🎤</button></div>
-<div class=row><button data-a=voldown>🔉 −</button><button data-a=mute>🔇</button><button data-a=volup>🔊 ＋</button></div>
-<div class=box><input id=q placeholder="きくこと・いれる もじ" enterkeyhint=send><button id=ask style="padding:0 16px">きく</button></div>
-<div class=box style="margin-top:0"><button id=type style="flex:1;font-size:14px;padding:10px">テレビの 入力欄に いれる</button></div>
-<p class=sub>きく：Gemini で しらべる・「あした 3じに はいしゃの よてい いれて」なども。🎤：テレビの マイクで きく</p>
-<div id=apps></div>
-<div id=msg></div>
-<script>
-const T=new URLSearchParams(location.search).get('t');const M=document.getElementById('msg');let mt;
-function say(s){if(!s)return;M.textContent=s;M.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>M.style.opacity=0,2500)}
-function send(a,v){navigator.vibrate&&navigator.vibrate(8);fetch('/a?t='+T,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'a='+a+(v!=null?'&v='+encodeURIComponent(v):'')}).then(r=>r.text()).then(say).catch(()=>say('テレビに とどきません（家の Wi-Fi？）'))}
-document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>send(b.dataset.a));
-const q=document.getElementById('q');
-document.getElementById('ask').onclick=()=>{send('ask',q.value);q.value=''};
-document.getElementById('type').onclick=()=>send('type',q.value);
-q.onkeydown=e=>{if(e.key==='Enter'){send('ask',q.value);q.value=''}};
-fetch('/apps?t='+T).then(r=>r.json()).then(l=>{const d=document.getElementById('apps');l.forEach(x=>{const b=document.createElement('button');b.textContent=(x.icon?x.icon+' ':'')+x.label;b.onclick=()=>send('open',x.id);d.appendChild(b)})}).catch(()=>{});
-</script></html>"""
 }

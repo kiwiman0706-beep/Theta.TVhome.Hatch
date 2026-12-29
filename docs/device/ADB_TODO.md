@@ -27,6 +27,7 @@
 | 11 | **番組表・予約一覧のボタン**：押したときの Intent | 職場（自宅でも） | ボタンを押す | `logcat -b events` と `ActivityTaskManager` の START の行（R4-SH では途中で切れて取れなかった） | 番組表を TVhome から |
 | 12 | **「アプリ」ボタン**：TVhome が `ALL_APPS` を受ければ横取りできるか | どれでも | ボタンを押す | TVhome に ALL_APPS の受け口を入れた版で試す（まだ無い）。先に `dumpsys package r | grep -A3 ALL_APPS` | アプリボタンで TVhome の「ぜんぶのアプリ」 |
 | 14 | **リカバリー**：`adb reboot recovery` で入れるか、本体のボタンでの入り方 | 職場 | 画面を見る | **利用者が「今やってよい」と言ったときだけ**。出たら何も選ばず再起動を選ぶ | 最悪のときの戻り道 |
+| 15 | **ブラウザと配信アプリの「探す」**：URL を開く先（`resolve-activity -a android.intent.action.VIEW -d https://example.com`）、Netflix・Prime Video・U-NEXT などが `android.intent.action.SEARCH`（`query`）を受けるか | どれでも（R4-SH はブラウザがあるかも） | 配信アプリの画面を見る | `cmd package query-activities -a android.intent.action.SEARCH` で受け口を見て、`am start -a android.intent.action.SEARCH -p <pkg> --es query となりのトトロ` | スマホの「テレビで ひらく」「はいしん」のバッジ |
 
 ## 済
 

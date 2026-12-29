@@ -117,6 +117,7 @@ class BookActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        app.thetahatch.tvhome.link.PlayLink.mark(this, intent.getStringExtra(EXTRA_PATH), page.toDouble())
         setResult(RESULT_OK, Intent().putExtra(EXTRA_PATH, intent.getStringExtra(EXTRA_PATH)).putExtra(EXTRA_PAGE, page))
         finish()
     }

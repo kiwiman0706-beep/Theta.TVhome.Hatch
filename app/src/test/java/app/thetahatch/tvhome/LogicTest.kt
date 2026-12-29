@@ -241,4 +241,30 @@ class LogicTest {
         assertEquals(300_000L, C.frameAt(7_200_000))
         assertEquals(6_000L, C.frameAt(60_000))
     }
+
+    @Test fun phoneRemoteUrlAndSubs() {
+        val R = app.thetahatch.tvhome.link.RemoteApi
+        assertEquals("https://example.com/a", R.normalizeUrl(" example.com/a "))
+        assertEquals("http://192.168.1.2:8080/", R.normalizeUrl("http://192.168.1.2:8080/"))
+        assertEquals(null, R.normalizeUrl("javascript:alert(1)"))
+        assertEquals(null, R.normalizeUrl("file:///sdcard/x"))
+        assertEquals(null, R.normalizeUrl("ことば"))
+        assertEquals(true, R.isYouTube("youtu.be"))
+        assertEquals(true, R.isYouTube("m.youtube.com"))
+        assertEquals(false, R.isYouTube("notyoutube.com"))
+
+        val S = app.thetahatch.tvhome.link.Subs
+        assertEquals("prime", S.byName("Amazon Prime Video")?.key)
+        assertEquals("unext", S.byName("U-NEXT")?.key)
+        assertEquals("netflix", S.byName("Netflix basic with Ads")?.key)
+        val prov = org.json.JSONObject("""{"results":{"JP":{"flatrate":[{"provider_name":"Netflix"}],"rent":[{"provider_name":"U-NEXT"},{"provider_name":"Netflix"}],"buy":[{"provider_name":"Amazon Video"}]},"US":{"flatrate":[{"provider_name":"Hulu"}]}}}""")
+        assertEquals(listOf("netflix" to "見放題", "unext" to "レンタル", "prime" to "購入"), S.offersJp(prov).map { it.service to it.type })
+        val g = S.parseGemini("""はい。
+```json
+[{"title":"となりのトトロ","year":"1988","kind":"えいが","offers":[{"service":"U-NEXT","type":"レンタル"},{"service":"ふしぎ","type":"見放題"}]}]
+```""")
+        assertEquals(1, g.size)
+        assertEquals(listOf("unext"), g[0].offers.map { it.service })
+        assertEquals(emptyList<Any>(), S.parseGemini("わかりません"))
+    }
 }
