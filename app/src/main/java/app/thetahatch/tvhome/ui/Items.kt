@@ -32,7 +32,7 @@ data class Category(val key: String, val label: String, val icon: String, val it
     val en: String get() = EN[key] ?: label
 
     companion object {
-        val EN = mapOf("cal" to "CALENDAR", "tv" to "TV", "video" to "MOVIE", "music" to "MUSIC", "photo" to "PHOTO", "book" to "BOOK",
+        val EN = mapOf("cal" to "CALENDAR", "tv" to "TV", "rec" to "RECORDED", "video" to "MOVIE", "music" to "MUSIC", "photo" to "PHOTO", "book" to "BOOK",
             "ask" to "ASK", "fav" to "APPS", "apps" to "APPS", "hatch" to "SETTINGS")
     }
 }
@@ -100,7 +100,9 @@ fun buildCategories(
         }
     }
     return buildList {
-        add(Category("tv", "テレビ", "📺", tv + recFind + rec))
+        add(Category("tv", "テレビ", "📺", tv))
+        // 録画は独立したジャンルに（テレビの列に混ぜず、一番上の段に「ろくが」を出す）。録画がある機種だけ。
+        if (recordings.isNotEmpty()) add(Category("rec", "ろくが", "⏺", recFind + rec))
         for (k in listOf(Kind.VIDEO, Kind.MUSIC, Kind.PHOTO, Kind.BOOK)) add(Category(k.key, k.label, k.icon, nasItems(k, nas[k].orEmpty())))
         // きく：Gemini（Google 検索・Google マップで調べる）、画像検索はブラウザで
         fun ask(mode: String, voice: Boolean) { app.state.askOpen.value = mode to voice; go("ask") }
