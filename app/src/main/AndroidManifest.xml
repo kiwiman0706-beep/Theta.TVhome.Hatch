@@ -160,6 +160,13 @@
             android:exported="true"
             android:permission="app.thetahatch.permission.SHARE" />
 
+        <!-- 動画の 1 コマを mpv で取る（サムネ用）。別のプロセス。このアプリの中だけ -->
+        <provider
+            android:name=".video.FrameProvider"
+            android:authorities="${applicationId}.frames"
+            android:exported="false"
+            android:process=":frames" />
+
         <!-- ADB の窓口（THETA_ADB_SPEC §3）。DUMP 権限なので adb の shell からだけ -->
         <service
             android:name="app.thetahatch.adb.StatusService"
