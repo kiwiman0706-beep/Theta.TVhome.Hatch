@@ -64,6 +64,7 @@ input[type=range]{width:100%;accent-color:#ff8a1f;padding:0;border:0;background:
 <div class=pad><span></span><button data-a=up>▲</button><span></span><button data-a=left>◀</button><button class=ok data-a=ok>OK</button><button data-a=right>▶</button><span></span><button data-a=down>▼</button><span></span></div>
 <div class="row row4"><button data-a=prev>⏮</button><button data-a=play>⏯</button><button data-a=next>⏭</button><button data-a=voice>🎤</button></div>
 <div class=row><button data-a=voldown>🔉 −</button><button data-a=mute>🔇</button><button data-a=volup>🔊 ＋</button></div>
+<button id=camB style="width:100%;font-size:15px;padding:12px;margin-bottom:10px;display:none">📷 カメラを うつす</button>
 <div class=box><input id=q placeholder="きくこと・いれる もじ" enterkeyhint=send><button id=ask>きく</button></div>
 <div class=box style="margin-top:0"><button id=type style="flex:1;font-size:14px;padding:10px">テレビの 入力欄に いれる</button></div>
 <p class=sub>きく：Gemini で しらべる・「あした 3じに はいしゃの よてい いれて」なども。🎤：テレビの マイクで きく</p>
@@ -194,7 +195,8 @@ const seek=$('seek');seek.oninput=()=>{dragging=true;$('cur').textContent=fmt(se
 $('back10').onclick=()=>send('skip',-10);$('fwd30').onclick=()=>send('skip',30);$('pp').onclick=()=>send('pause');
 $('subB').onclick=()=>send('vsub');$('audB').onclick=()=>send('vaudio');$('stopB').onclick=()=>send('stop');
 function now(){get('/now').then(o=>{nowState=o;polled=Date.now();draw()}).catch(()=>{})}
-function draw(){const o=nowState,on=!!o.src;const ic=o.src=='video'?'🎬':o.src=='music'?'🎵':'▶';
+$('camB').onclick=()=>send('cam',nowState.cam?'off':'on');
+function draw(){const o=nowState,on=!!o.src;$('camB').style.display=o.camSet?'':'none';$('camB').textContent=o.cam?'📷 カメラを とめる':'📷 カメラを うつす';$('camB').style.background=o.cam?'#ff8a1f':'';$('camB').style.color=o.cam?'#1a0f05':'';const ic=o.src=='video'?'🎬':o.src=='music'?'🎵':'▶';
  $('bar').style.display=on&&tabNow!='now'?'flex':'none';$('barArt').textContent=ic;$('barT').textContent=o.t||'';$('barP').textContent=o.playing?'⏸':'▶';
  const pos=o.pos+(o.playing?(Date.now()-polled)/1000:0);$('barL').style.width=o.dur>0?Math.min(100,pos/o.dur*100)+'%':'0';
  $('nowArt').textContent=ic;$('nowT').textContent=on?o.t:'なにも さいせい していません';$('nowS').textContent=on?o.s||'':'';

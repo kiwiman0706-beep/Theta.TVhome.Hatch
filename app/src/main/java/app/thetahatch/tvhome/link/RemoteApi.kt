@@ -1,5 +1,6 @@
 package app.thetahatch.tvhome.link
 
+import app.thetahatch.tvhome.cam.CamLink
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -164,7 +165,10 @@ object RemoteApi {
     // ---- いま ----
 
     /** いま再生中のもの。seek：スライダーで動かせるか（秒）。 */
-    fun now(app: TvHomeApp): JSONObject {
+    fun now(app: TvHomeApp): JSONObject = nowMedia(app)
+        .put("cam", CamLink.on.value).put("camSet", CamLink.configured(app))
+
+    private fun nowMedia(app: TvHomeApp): JSONObject {
         PlayLink.currentVideo()?.let { v ->
             return JSONObject().put("src", "video").put("t", v.title).put("s", "えいが").put("pos", v.pos).put("dur", v.dur).put("playing", !v.paused).put("seek", v.dur > 0)
         }

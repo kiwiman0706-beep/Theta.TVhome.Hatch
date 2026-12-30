@@ -1,6 +1,7 @@
 package app.thetahatch.tvhome.ui
 
 import app.thetahatch.tvhome.TvHomeApp
+import app.thetahatch.tvhome.cam.CamLink
 import app.thetahatch.tvhome.data.AppItem
 import app.thetahatch.tvhome.nas.Kind
 import app.thetahatch.tvhome.nas.NasEntry
@@ -54,6 +55,8 @@ fun buildCategories(
     recordings: List<Recording> = emptyList(),
     /** 録画を番組ごとにまとめたもの（まとめ方が local・gemini のとき）。 */
     recSeries: List<Recordings.Series> = emptyList(),
+    /** カメラの小窓が出ているか。 */
+    camOn: Boolean = false,
 ): List<Category> {
     val s = app.store
     val hidden = s.hidden
@@ -65,6 +68,10 @@ fun buildCategories(
             onMenu = { guarded { menu(TileMenu(e.label, listOf("かくす" to { s.hidden = s.hidden + e.key; app.settingsChanged() }))) } },
         )
     }
+    // カメラの小窓（RTSP）：出したまま ほかのアプリを開いても残る。止めるのはここか スマホ
+    val camItem = if (!CamLink.configured(app)) (if (kids) null else Item("cam", "カメラ", "📷", sub = "せっていで URL を いれる", dim = true, onClick = { guarded { go("settings") } }))
+        else Item("cam", if (camOn) "カメラを とめる" else "カメラを みる", "📷", sub = s.get("cam.name")?.ifBlank { null } ?: "小さな まどで うつす",
+            badge = if (camOn) "ON" else null, onClick = { CamLink.toggle(app).takeIf { it.isNotEmpty() }?.let { app.toast(it) } })
     fun recItem(r: Recording, isNew: Boolean = false) =
         Item("rec:" + r.id, r.title, "⏺", sub = recSub(r), badge = if (isNew) "新" else null, onClick = { app.state.launch(r.playIntent()) })
     // まとめない（off）＝録画を平らに。まとめる（local・gemini）＝番組のフォルダ（1 本だけの番組はそのまま再生）
@@ -100,7 +107,7 @@ fun buildCategories(
         }
     }
     return buildList {
-        add(Category("tv", "テレビ", "📺", tv))
+        add(Category("tv", "テレビ", "📺", tv + listOfNotNull(camItem)))
         // 録画は独立したジャンルに（テレビの列に混ぜず、一番上の段に「ろくが」を出す）。録画がある機種だけ。
         if (recordings.isNotEmpty()) add(Category("rec", "ろくが", "⏺", recFind + rec))
         for (k in listOf(Kind.VIDEO, Kind.MUSIC, Kind.PHOTO, Kind.BOOK)) add(Category(k.key, k.label, k.icon, nasItems(k, nas[k].orEmpty())))

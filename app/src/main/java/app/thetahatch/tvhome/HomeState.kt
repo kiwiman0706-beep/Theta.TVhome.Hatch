@@ -292,7 +292,8 @@ class HomeState(private val app: TvHomeApp) {
             PhoneField("nas.password", "NAS のパスワード", secret = true),
         ) + Kind.entries.map { PhoneField(it.rootKey, "${it.label}の 共有フォルダ", hint = it.defaultRoot) }
         val gemini = listOf(PhoneField("gemini.key", "Gemini の API キー", secret = true), PhoneField("gemini.model", "Gemini のモデル", hint = "gemini-2.5-flash"), PhoneField("tmdb.key", "TMDB の API キー（はいしんを さがす）", secret = true))
-        val (title, fields) = when (group) { "nas" -> "NAS の せってい" to nas; "gemini" -> "Gemini の せってい" to gemini; else -> "TVhome の せってい" to nas + gemini }
+        val cam = listOf(PhoneField("cam.url", "カメラの RTSP の URL", secret = true, hint = "例 rtsp://ユーザー:パスワード@192.168.x.x:554/stream2"), PhoneField("cam.name", "カメラの なまえ", hint = "こどもべや"))
+        val (title, fields) = when (group) { "nas" -> "NAS の せってい" to nas; "gemini" -> "Gemini の せってい" to gemini; "cam" -> "カメラの せってい" to cam; else -> "TVhome の せってい" to nas + gemini + cam }
         PhoneInput.start(app, store, title, fields) { saved ->
             app.scope.launch {
                 if (saved.isNotEmpty()) { dsm.reset(); refreshShelves(force = true); app.settingsChanged() }

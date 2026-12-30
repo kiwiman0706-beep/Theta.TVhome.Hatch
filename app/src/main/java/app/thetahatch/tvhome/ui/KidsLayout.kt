@@ -1,5 +1,6 @@
 package app.thetahatch.tvhome.ui
 
+import app.thetahatch.tvhome.cam.CamLink
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +71,8 @@ fun KidsLayout(app: TvHomeApp, firstFocus: FocusRequester, go: (String) -> Unit,
     val hub by UpdateHub.status.collectAsState()
     val theme = remember(tick) { kidThemeById(s.kidTheme) }
     val updates = Catalog.android.count { UpdateHub.hasNewer(it, hub[it.id] ?: return@count false) }
-    val cats = remember(tick, apps, entries, updates, recordings, recSeries) { buildCategories(app, apps, entries, updates, go, menu, guarded, recordings = recordings, recSeries = recSeries) }
+    val camOn by CamLink.on.collectAsState()
+    val cats = remember(tick, apps, entries, updates, recordings, recSeries, camOn) { buildCategories(app, apps, entries, updates, go, menu, guarded, recordings = recordings, recSeries = recSeries, camOn = camOn) }
     var tab by rememberSaveable { mutableStateOf("") }
     val current = cats.firstOrNull { it.key == tab } ?: cats.firstOrNull { it.key == "fav" && it.items.isNotEmpty() } ?: cats.first()
     var now by remember { mutableStateOf(ZonedDateTime.now()) }

@@ -1,5 +1,6 @@
 package app.thetahatch.tvhome.ui
 
+import app.thetahatch.tvhome.cam.CamLink
 import app.thetahatch.tvhome.link.Remote
 import app.thetahatch.tvhome.link.RemoteAccess
 import app.thetahatch.tvhome.nas.Kind
@@ -195,6 +196,40 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
         item {
             val acc = RemoteAccess.instance != null
             T(if (acc) "ユーザー補助：はいっています（ほかの アプリの 上でも ホーム・もどる）" else "ユーザー補助：まだ（ほかの アプリの 上で ホーム・もどる を つかうときは ADB で いれる。docs/ADB.md §5.6）", size = 16.sp, color = p.muted, lines = 2)
+        }
+
+        item { SectionTitle("カメラ（小さな まど）") }
+        item {
+            val camOn by CamLink.on.collectAsState()
+            RowButton("📷 カメラを うつす", if (camOn) "うつしている" else "とめている", onClick = {
+                CamLink.toggle(app).takeIf { it.isNotEmpty() }?.let { app.toast(it) }
+            }, note = "ほかの アプリを ひらいても 小さな まどで のこります（音は 出ません）。とめるのは ここか ホームの カメラか スマホ")
+        }
+        item { RowButton("カメラの URL（RTSP）", if (s.hasSecret("cam.url")) "設定済み" else "未設定", onClick = { textAsk = Triple("カメラの RTSP の URL（例 rtsp://ユーザー:パスワード@192.168.x.x:554/stream2）", "cam.url", true) }, note = "Tapo は カメラの アカウントで、低画質の stream2 が 軽い。テレビの中で 暗号化して 持ちます") }
+        item { RowButton("📱 カメラの せっていを スマホで いれる", null, onClick = { app.state.phoneInput("cam") }) }
+        item { RowButton("なまえ", s.get("cam.name")?.ifBlank { null } ?: "カメラ", onClick = { textAsk = Triple("カメラの なまえ（例 こどもべや）", "cam.name", false) }) }
+        item {
+            val pos = s.get("cam.pos") ?: "br"
+            val names = mapOf("br" to "右下", "bl" to "左下", "tr" to "右上", "tl" to "左上")
+            RowButton("ばしょ", names[pos] ?: "右下", onClick = {
+                val order = listOf("br", "bl", "tl", "tr"); s.put("cam.pos", order[(order.indexOf(pos) + 1) % order.size]); changed()
+                CamLink.refresh(app)
+            })
+        }
+        item {
+            val size = s.get("cam.size") ?: "m"
+            val names = mapOf("s" to "小", "m" to "中", "l" to "大")
+            RowButton("おおきさ", names[size] ?: "中", onClick = {
+                val order = listOf("s", "m", "l"); s.put("cam.size", order[(order.indexOf(size) + 1) % order.size]); changed()
+                CamLink.refresh(app)
+            })
+        }
+        item {
+            val ok = CamLink.canOverlay(app).also { tick }
+            RowButton("ほかの アプリの 上に 重ねる", if (ok) "許可あり" else "まだ", onClick = {
+                val i = android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + app.packageName))
+                if (ok || !app.state.launch(i)) app.toast(if (ok) "許可されています" else "テレビの せっていに ありません。ADB で いれてね（docs/ADB.md §5.7）")
+            }, note = if (ok) "ほかの アプリの 上にも うつせます" else "テレビの せっていに 無いときは ADB：appops set app.thetahatch.tvhome SYSTEM_ALERT_WINDOW allow")
         }
 
         item { SectionTitle("NAS（おんがく・えいが・ほん）") }

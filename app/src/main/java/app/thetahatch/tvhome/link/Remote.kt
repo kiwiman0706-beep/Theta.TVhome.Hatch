@@ -1,5 +1,6 @@
 package app.thetahatch.tvhome.link
 
+import app.thetahatch.tvhome.cam.CamLink
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -192,6 +193,11 @@ object Remote {
                 return ""
             }
             a == "url" -> return RemoteApi.url(app, v)
+            a == "cam" -> {
+                val cam = CamLink
+                val r = when (v) { "on" -> cam.show(app); "off" -> { cam.hide(app); "" }; else -> cam.toggle(app) }
+                return r.ifEmpty { if (cam.on.value) "カメラを うつしました" else "カメラを とめました" }
+            }
             a == "sopen" -> {
                 val key = v.substringBefore('|'); val title = v.substringAfter('|', "")
                 val i = Subs.open(app, key, title) ?: return "テレビに その アプリが ありません"

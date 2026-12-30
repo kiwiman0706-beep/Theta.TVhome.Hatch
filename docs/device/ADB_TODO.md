@@ -28,6 +28,7 @@
 | 12 | **「アプリ」ボタン**：TVhome が `ALL_APPS` を受ければ横取りできるか | どれでも | ボタンを押す | TVhome に ALL_APPS の受け口を入れた版で試す（まだ無い）。先に `dumpsys package r | grep -A3 ALL_APPS` | アプリボタンで TVhome の「ぜんぶのアプリ」 |
 | 14 | **リカバリー**：`adb reboot recovery` で入れるか、本体のボタンでの入り方 | 職場 | 画面を見る | **利用者が「今やってよい」と言ったときだけ**。出たら何も選ばず再起動を選ぶ | 最悪のときの戻り道 |
 | 15 | **ブラウザと配信アプリの「探す」**：URL を開く先（`resolve-activity -a android.intent.action.VIEW -d https://example.com`）、Netflix・Prime Video・U-NEXT などが `android.intent.action.SEARCH`（`query`）を受けるか | どれでも（R4-SH はブラウザがあるかも） | 配信アプリの画面を見る | `cmd package query-activities -a android.intent.action.SEARCH` で受け口を見て、`am start -a android.intent.action.SEARCH -p <pkg> --es query となりのトトロ` | スマホの「テレビで ひらく」「はいしん」のバッジ |
+| 16 | **カメラの小窓と動画の部品**：録画・配信の再生中に、カメラ（RTSP）の小窓も同時に映るか。重ねて表示の許可（`appops get/set app.thetahatch.tvhome SYSTEM_ALERT_WINDOW`、前の値を控える。docs/ADB.md §5.7） | どれでも | カメラを映して、録画・配信を再生する | `dumpsys media.codec`（または `dumpsys media.player`）で使っている部品、`logcat` の mpv・MediaCodec の行、`top` で CPU | カメラの小窓 |
 
 ## 済
 

@@ -267,4 +267,14 @@ class LogicTest {
         assertEquals(listOf("unext"), g[0].offers.map { it.service })
         assertEquals(emptyList<Any>(), S.parseGemini("わかりません"))
     }
+
+    @Test fun cameraWindow() {
+        val C = app.thetahatch.tvhome.cam.CameraService
+        assertEquals(0.30f, C.widthRatio("m"))
+        assertEquals(0.22f, C.widthRatio("s"))
+        assertEquals(0.40f, C.widthRatio("l"))
+        assertEquals(0.30f, C.widthRatio("?"))
+        assertEquals(android.view.Gravity.BOTTOM or android.view.Gravity.END, C.gravity("br"))
+        assertEquals(android.view.Gravity.TOP or android.view.Gravity.START, C.gravity("tl"))
+    }
 }

@@ -29,8 +29,8 @@ class TvHomeApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         val proc = if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName() else ""
-        // 再生・表示のプロセス（":player"・":video"・":viewer"・":frames"）は、落ちてもホームのレスキューに数えない。本体の準備もしない
-        if (proc.endsWith(":player") || proc.endsWith(":video") || proc.endsWith(":viewer") || proc.endsWith(":frames")) return
+        // 再生・表示のプロセス（":player"・":video"・":viewer"・":frames"・":cam"）は、落ちてもホームのレスキューに数えない。本体の準備もしない
+        if (proc.endsWith(":player") || proc.endsWith(":video") || proc.endsWith(":viewer") || proc.endsWith(":frames") || proc.endsWith(":cam")) return
         app.thetahatch.tvhome.rescue.Rescue.install(this)
         // レスキューのプロセスでは本体の準備をしない（本体が壊れていても開けるように）
         if (android.os.Build.VERSION.SDK_INT >= 28 && Application.getProcessName().endsWith(":rescue")) return
@@ -42,6 +42,7 @@ class TvHomeApp : Application(), Configuration.Provider {
         runCatching { app.thetahatch.tvhome.data.NetStatus.start(this) }
         runCatching { app.thetahatch.tvhome.media.NowPlaying.start(this) }
         runCatching { app.thetahatch.tvhome.link.PlayLink.start(this) }
+        runCatching { app.thetahatch.tvhome.cam.CamLink.start(this) }
         // スマホのリモコン：ネットが変わるたびに、LAN の IP で開き直す（重い処理はしない）
         scope.launch {
             app.thetahatch.tvhome.data.NetStatus.state.collect { n ->

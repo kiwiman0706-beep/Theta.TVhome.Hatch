@@ -159,6 +159,18 @@ adb shell settings put secure accessibility_enabled 1
 何か入っていたら、`:` でつないで足す（`<今の値>:app.thetahatch.tvhome/app.thetahatch.tvhome.link.RemoteAccess`）。
 戻すとき：控えた値に戻す（空だったなら `settings delete secure enabled_accessibility_services`）。TVhome のせってい →「スマホの リモコン」の下に「はいっています」と出る。
 
+## 5.7 カメラの小窓を ほかのアプリの上にも（任意、0.18.0〜）
+
+カメラ（RTSP）の小窓を、ほかのアプリ（録画・配信）の上にも残すには「ほかのアプリの上に重ねて表示」の許可が要る。
+テレビの設定画面に無いことが多いので ADB で付ける。**先に今の値を控える**。
+
+```
+adb shell appops get app.thetahatch.tvhome SYSTEM_ALERT_WINDOW
+adb shell appops set app.thetahatch.tvhome SYSTEM_ALERT_WINDOW allow
+```
+
+戻すとき：`adb shell appops set app.thetahatch.tvhome SYSTEM_ALERT_WINDOW default`。TVhome のせってい →「カメラ」に「許可あり」と出る。
+
 ## 6. 既定のホームにする（様子を見てから）
 
 **純正のホームが高い優先度で HOME を受けている機種では、既定にしてもホームボタンで純正が開く**（R4-SH：`com.google.android.tvlauncher` の priority=2。docs/device/R4-SH.md）。そのときは純正を無効化しない（文鎮を避ける）。TVhome はアプリの一覧から開いて使う。確かめ方：

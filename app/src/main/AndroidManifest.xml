@@ -7,6 +7,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- カメラの小窓を、ほかのアプリの上にも（テレビでは ADB で付ける：docs/ADB.md §5.7） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -97,6 +99,13 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- カメラ（RTSP）の小窓：ほかのアプリの上にも重ねる。別のプロセス -->
+        <service
+            android:name=".cam.CameraService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:process=":cam" />
 
         <!-- えいが（mpv）・ほん・しゃしん：ホームと別のプロセス。落ちてもホームは落ちない -->
         <activity

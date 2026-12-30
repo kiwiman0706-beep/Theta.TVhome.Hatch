@@ -98,7 +98,7 @@ class Store(context: Context) {
 
     companion object {
         /** 秘密として扱うキー（値を表に出さない）。 */
-        val SECRETS = listOf("calendar.ics", "nas.password", "nas.deviceToken", "gemini.key", "tmdb.key", "switchbot.token", "switchbot.secret")
+        val SECRETS = listOf("calendar.ics", "nas.password", "nas.deviceToken", "gemini.key", "tmdb.key", "cam.url", "switchbot.token", "switchbot.secret")
 
         fun looksSecret(key: String) = key in SECRETS ||
             listOf("key", "token", "secret", "password", ".ics").any { key.lowercase().contains(it) }
