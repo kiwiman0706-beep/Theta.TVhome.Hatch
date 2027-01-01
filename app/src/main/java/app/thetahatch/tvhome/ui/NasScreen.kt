@@ -123,7 +123,24 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
     }
 
     val all = entries.orEmpty()
-    val list = if (path != null) kind.sort(all) else {
+    // えいがの作品の中：シーズンのフォルダを開いて、全部の話を 1 画面に（見出し「シーズン 1」。KidsHome Hatch のビデオと同じ）
+    var seasons by remember(path) { mutableStateOf<List<Pair<NasEntry, List<NasEntry>>>>(emptyList()) }
+    LaunchedEffect(path, entries) {
+        seasons = if (kind != Kind.VIDEO || path == null || path == root || entries == null) emptyList() else {
+            val dirs = kind.sort(all).filter { it.dir && Names.season(it.name) != null }
+            if (dirs.isEmpty()) emptyList() else withContext(Dispatchers.IO) {
+                dirs.map { d -> d to runCatching { kind.sort(st.listing(d.path)).filter { !it.dir } }.getOrDefault(emptyList()) }
+            }
+        }
+    }
+    val heads = HashMap<Int, String>()
+    val flat: List<NasEntry>? = if (seasons.isEmpty()) null else buildList {
+        val top = kind.sort(all).filter { !(it.dir && seasons.any { s -> s.first.path == it.path }) }
+        if (top.any { !it.dir }) heads[0] = nasLabel(kind, path!!.substringAfterLast('/'), true)
+        addAll(top)
+        seasons.forEach { (d, eps) -> if (eps.isNotEmpty()) { heads[size] = nasLabel(kind, d.name, true); addAll(eps) } }
+    }
+    val list = if (flat != null) flat else if (path != null) kind.sort(all) else {
         val ix = st.indexes.getValue(kind)
         val found = if (mode == "recent") ix.recent() else ix.search(query)
         @Suppress("UNUSED_EXPRESSION") indexVersion
@@ -146,10 +163,18 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
                 when (kind) {
                     Kind.MUSIC -> st.music.playFolder(dir, nasLabel(kind, dir.substringAfterLast('/'), true), siblings, siblings.indexOf(e).coerceAtLeast(0), if (path != null) MusicLib.cover(all) else null)
                     Kind.VIDEO -> {
-                        val url = withContext(Dispatchers.IO) { st.dsm.downloadUrl(e.path) }
+                        // 同じ作品（棚）の話を続けて再生する（KidsHome Hatch と同じ）。終わった話は次は最初から
+                        val plays = if (e in items) items.filter { Kind.VIDEO.isItem(it) } else listOf(e)
+                        val urls = withContext(Dispatchers.IO) { plays.map { st.dsm.downloadUrl(it.path) } }
+                        val at = plays.indexOf(e).coerceAtLeast(0)
                         st.covers.paused = true
-                        viewer.launch(Intent(ctx, VideoActivity::class.java).putExtra(VideoActivity.EXTRA_URL, url).putExtra(VideoActivity.EXTRA_TITLE, nasLabel(kind, e.name, false))
-                            .putExtra(VideoActivity.EXTRA_PATH, e.path).putExtra(VideoActivity.EXTRA_START, app.store.mark(e.path)))
+                        viewer.launch(Intent(ctx, VideoActivity::class.java).putExtra(VideoActivity.EXTRA_URL, urls[at]).putExtra(VideoActivity.EXTRA_TITLE, nasLabel(kind, e.name, false))
+                            .putExtra(VideoActivity.EXTRA_PATH, e.path).putExtra(VideoActivity.EXTRA_START, app.store.mark(e.path))
+                            .putStringArrayListExtra(VideoActivity.EXTRA_URLS, ArrayList(urls))
+                            .putStringArrayListExtra(VideoActivity.EXTRA_TITLES, ArrayList(plays.map { nasLabel(kind, it.name, false) }))
+                            .putStringArrayListExtra(VideoActivity.EXTRA_PATHS, ArrayList(plays.map { it.path }))
+                            .putExtra(VideoActivity.EXTRA_STARTS, plays.map { app.store.mark(it.path) }.toDoubleArray())
+                            .putExtra(VideoActivity.EXTRA_INDEX, at))
                     }
                     Kind.BOOK -> {
                         val url = withContext(Dispatchers.IO) { st.dsm.downloadUrl(e.path) }
@@ -193,6 +218,9 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
         if (kind == Kind.PHOTO && items.isNotEmpty() && path != null) add("▶ スライドショー" to { open(items.first()) })
     }
 
+    // コマ送り：せってい「サムネを うごかす」と、Android の「アニメーションを減らす」
+    val anim = remember { app.store.get("video.anim") != "0" &&
+        runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) { MenuOverlay(TileMenu(kind.label, menuActions())) { menuOpen = false }; return }
     val twoPane = path != null
@@ -235,6 +263,10 @@ fun NasScreen(app: TvHomeApp, view: app.thetahatch.tvhome.HomeState.NasView) {
         onSide = { e, enter -> stack = stack.dropLast(1) + e.path; if (enter) focus = FocusAsk(focus.at + 1) },
         onEnter = ::enter,
         onMenu = { menuOpen = true },
+        video = if (kind == Kind.VIDEO) remember(marks, anim) {
+            VideoLook({ st.covers.info(it) }, { st.covers.infoCached(it) }, { e, i -> st.covers.strip(e, i) }, { app.store.mark(it.path) }, anim)
+        } else null,
+        heads = heads,
     )
 }
 

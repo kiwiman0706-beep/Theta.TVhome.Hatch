@@ -198,6 +198,13 @@ fun SettingsScreen(app: TvHomeApp, go: (String) -> Unit, askPin: (String, (Strin
             T(if (acc) "ユーザー補助：はいっています（ほかの アプリの 上でも ホーム・もどる）" else "ユーザー補助：まだ（ほかの アプリの 上で ホーム・もどる を つかうときは ADB で いれる。docs/ADB.md §5.6）", size = 16.sp, color = p.muted, lines = 2)
         }
 
+        item { SectionTitle("えいがの 一覧") }
+        item {
+            val on = s.get("video.anim") != "0"
+            RowButton("🎞 サムネを うごかす", if (on) "うごかす" else "とめる", onClick = { s.put("video.anim", if (on) "0" else "1"); changed() },
+                note = "NAS の _サムネ に コマが ある えいがは、一覧で 0.5 びょう ごとに コマ送り（Android の「アニメーションを 減らす」でも とまる）")
+        }
+
         item { SectionTitle("カメラ（小さな まど）") }
         item {
             val camOn by CamLink.on.collectAsState()

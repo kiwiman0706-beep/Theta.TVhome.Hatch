@@ -277,4 +277,35 @@ class LogicTest {
         assertEquals(android.view.Gravity.BOTTOM or android.view.Gravity.END, C.gravity("br"))
         assertEquals(android.view.Gravity.TOP or android.view.Gravity.START, C.gravity("tl"))
     }
+
+    @Test fun nasTrickplay() {
+        val T = app.thetahatch.tvhome.nas.Trick
+        assertEquals("/8Tube/_サムネ/▶アニメ/作品/第1話.mkv", T.dir("/8Tube", "/8Tube/▶アニメ/作品/第1話.mkv"))
+        assertEquals(null, T.dir("/8Tube", "/music/a.mp3"))
+        assertEquals(null, T.dir("/8Tube", "/8Tube/_サムネ/x.mkv"))
+        // Jellyfin の形
+        val j = T.parse("""{"RunTimeTicks":51600000000,"Trickplay":{"320":{"Width":320,"Height":180,"TileWidth":10,"TileHeight":10,"ThumbnailCount":516,"Interval":10000}}}""")!!
+        assertEquals(5_160_000L, j.durationMs)
+        assertEquals(app.thetahatch.tvhome.nas.Trick.Sheet("320 - 10x10", 320, 180, 10, 10, 516, 10_000), j.sheet)
+        // 平らな形・秒の長さ
+        val f = T.parse("""{"duration":1290.5,"width":1920,"trickplay":{"width":320,"columns":10,"rows":10,"count":130,"interval_ms":10000}}""")!!
+        assertEquals(1_290_500L, f.durationMs)
+        assertEquals(130, f.sheet!!.count)
+        // 名前だけ
+        val n = T.parse("""{"format":{"duration":"600.0"},"trickplay":{"folder":"320 - 10x10"}}""")!!
+        assertEquals(600_000L, n.durationMs)
+        assertEquals(10, n.sheet!!.cols)
+        assertEquals(null, T.parse("こわれた"))
+        assertEquals(null, T.parse("""{"duration":60}""")!!.sheet)
+        // 8 コマ：はじめとおわりの 5% をのぞく
+        val p = T.pick(j.sheet!!, j.durationMs)
+        assertEquals(8, p.size); assertEquals(25, p.first()); assertEquals(490, p.last())
+        assertEquals(listOf(0), T.pick(app.thetahatch.tvhome.nas.Trick.Sheet("x", 320, 180, 10, 10, 1, 0), 0))
+        // 最後のシートは途中まで（516 コマ → 6 枚目は 2 行）
+        assertEquals(10, T.rowsIn(j.sheet!!, 0)); assertEquals(2, T.rowsIn(j.sheet!!, 5))
+        assertEquals(true, T.missing("""{"error":{"code":408},"success":false}""".toByteArray()))
+        assertEquals(false, T.missing("""{"duration":60}""".toByteArray()))
+        assertEquals("1じかん26ふん", app.thetahatch.tvhome.ui.minutes(5_160_000))
+    }
 }
+

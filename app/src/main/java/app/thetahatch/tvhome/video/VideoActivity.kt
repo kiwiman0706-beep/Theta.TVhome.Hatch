@@ -25,7 +25,8 @@ import dev.jdtech.mpv.MPVLib
  * えいが：mpv で再生する（Theta Movie Hatch と同じく、mkv・HEVC・DTS・二か国語の .ts も端末でそのまま）。
  * ホームと**別のプロセス**（":video"）。mpv が落ちてもホームは落ちない。
  *
- * リモコン：決定・再生ボタン＝一時停止／再生、←→＝10 秒もどる／30 秒すすむ、↑＝音声（二か国語）、↓＝字幕、戻る＝おわる。
+ * リモコン：決定・再生ボタン＝一時停止／再生、←→＝10 秒もどる／30 秒すすむ、↑＝音声（二か国語）、↓＝字幕、⏭⏮＝次・前の話、戻る＝おわる。
+ * 同じ作品の話を渡されたら（EXTRA_URLS など）、終わったら次の話を続けて再生する（KidsHome Hatch と同じ。終わった話は次は最初から）。
  * 終わるとき、見たところ（秒）を結果で返す（続きから）。スマホのリモコンにも、1 秒ごとに位置を知らせ、位置・字幕などの指示を受ける（PlayLink）。
  */
 class VideoActivity : Activity() {
@@ -38,13 +39,28 @@ class VideoActivity : Activity() {
     @Volatile private var pos = 0.0
     @Volatile private var dur = 0.0
     private var title = ""
+    private var path: String? = null
+    private var urls: List<String> = emptyList()
+    private var titles: List<String> = emptyList()
+    private var paths: List<String> = emptyList()
+    private var starts: DoubleArray = DoubleArray(0)
+    private var index = 0
+    /** 次・前へ替える途中（前の話の「おわり」を数えない） */
+    @Volatile private var switching = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val url = intent.getStringExtra(EXTRA_URL) ?: return finish()
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        path = intent.getStringExtra(EXTRA_PATH)
         val start = intent.getDoubleExtra(EXTRA_START, 0.0)
+        urls = intent.getStringArrayListExtra(EXTRA_URLS).orEmpty()
+        titles = intent.getStringArrayListExtra(EXTRA_TITLES).orEmpty()
+        paths = intent.getStringArrayListExtra(EXTRA_PATHS).orEmpty()
+        starts = intent.getDoubleArrayExtra(EXTRA_STARTS) ?: DoubleArray(0)
+        index = intent.getIntExtra(EXTRA_INDEX, 0)
+        if (urls.size != paths.size || urls.size != titles.size || index !in urls.indices) { urls = emptyList(); paths = emptyList(); titles = emptyList() }
 
         val d = resources.displayMetrics.density
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -81,7 +97,7 @@ class VideoActivity : Activity() {
         m.setOptionString("sub-font-size", "46")
         m.setOptionString("force-window", "no")
         m.setOptionString("keep-open", "no")
-        m.setOptionString("idle", "once")
+        m.setOptionString("idle", "yes") // 続けて次の話を読むので、終わっても mpv を閉じない
         m.init()
         m.observeProperty("time-pos", FORMAT_DOUBLE)
         m.observeProperty("duration", FORMAT_DOUBLE)
@@ -95,7 +111,13 @@ class VideoActivity : Activity() {
             override fun eventProperty(property: String, value: Long) {}
             override fun eventProperty(property: String, value: String) {}
             // 最後まで見た（または読めなかった）。最後の 1 分なら「見おわった」として続きからを消す
-            override fun event(eventId: Int) { if (eventId == EVENT_END_FILE || eventId == EVENT_SHUTDOWN) main.post { done(ended = dur <= 0 || pos > dur - 60) } }
+            override fun event(eventId: Int) {
+                if (eventId == EVENT_END_FILE && switching) { switching = false; return }
+                if (eventId == EVENT_END_FILE || eventId == EVENT_SHUTDOWN) main.post {
+                    val ended = dur <= 0 || pos > dur - 60
+                    if (eventId == EVENT_END_FILE && ended && dur > 0 && index + 1 < urls.size) go(index + 1, finished = true) else done(ended)
+                }
+            }
         })
 
         surface.holder.addCallback(object : SurfaceHolder.Callback {
@@ -137,7 +159,22 @@ class VideoActivity : Activity() {
     }
 
     private fun report(closed: Boolean = false) = runCatching {
-        PlayLink.state(this, title, intent.getStringExtra(EXTRA_PATH), pos, dur, mpv?.getPropertyBoolean("pause") == true, closed)
+        PlayLink.state(this, title, path, pos, dur, mpv?.getPropertyBoolean("pause") == true, closed)
+    }
+
+    /** 次・前の話へ。finished：いまの話は見おわった（次は最初から）。 */
+    private fun go(to: Int, finished: Boolean) {
+        val m = mpv ?: return
+        if (to !in urls.indices) return
+        PlayLink.mark(this, path, if (finished) 0.0 else pos)
+        if (!finished) switching = true
+        index = to
+        path = paths[to]; title = titles[to]
+        pos = 0.0; dur = 0.0
+        val s = starts.getOrElse(to) { 0.0 }
+        m.setPropertyString("start", if (s > 5) "%.0f".format(java.util.Locale.ROOT, s) else "none")
+        m.command(arrayOf("loadfile", urls[to]))
+        show()
     }
 
     private fun tick() {
@@ -174,6 +211,8 @@ class VideoActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_UP -> { m.command(arrayOf("cycle", "audio")); toast("音声を切り替えました") }
             KeyEvent.KEYCODE_DPAD_DOWN -> { m.command(arrayOf("cycle", "sub")); toast("字幕を切り替えました") }
             KeyEvent.KEYCODE_MEDIA_STOP -> { done(false); return true }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> if (index + 1 < urls.size) go(index + 1, finished = false) else return true
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (index > 0 && urls.isNotEmpty()) go(index - 1, finished = false) else m.command(arrayOf("seek", "0", "absolute"))
             else -> return super.onKeyDown(keyCode, event)
         }
         show()
@@ -189,8 +228,8 @@ class VideoActivity : Activity() {
         if (finished) return
         finished = true
         report(closed = true)
-        PlayLink.mark(this, intent.getStringExtra(EXTRA_PATH), if (ended) 0.0 else pos)
-        setResult(RESULT_OK, Intent().putExtra(EXTRA_PATH, intent.getStringExtra(EXTRA_PATH)).putExtra(EXTRA_POS, if (ended) 0.0 else pos))
+        PlayLink.mark(this, path, if (ended) 0.0 else pos)
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_PATH, path).putExtra(EXTRA_POS, if (ended) 0.0 else pos))
         finish()
     }
 
@@ -210,6 +249,11 @@ class VideoActivity : Activity() {
         const val EXTRA_PATH = "path"
         const val EXTRA_START = "start"
         const val EXTRA_POS = "pos"
+        const val EXTRA_URLS = "urls"
+        const val EXTRA_TITLES = "titles"
+        const val EXTRA_PATHS = "paths"
+        const val EXTRA_STARTS = "starts"
+        const val EXTRA_INDEX = "index"
         private const val FORMAT_FLAG = 3
         private const val FORMAT_DOUBLE = 5
         private const val EVENT_SHUTDOWN = 1

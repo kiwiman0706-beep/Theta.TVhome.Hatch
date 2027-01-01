@@ -112,4 +112,36 @@ class NasPanesTest {
         press(listOf(Key.DirectionRight, Key.Enter))
         assertEquals(side[3].path, entered.last().substringBeforeLast('/'))
     }
+
+    /** 作品の中（シーズンの見出し・KidsHome Hatch と同じタイル・コマ送り）。_サムネ の無い話はいままでのタイル。 */
+    @Test fun episodes() {
+        val work = "/v/▶アニメ/さくひん"
+        val eps = (1..7).map { NasEntry("$work/Season 0${if (it <= 4) 1 else 2}/第${it}話.mkv", "第${it}話.mkv", false, 0, it.toLong()) }
+        fun info(e: NasEntry) = if (e.mtime == 6L) null else app.thetahatch.tvhome.nas.Trick.Info(e.mtime * 7 * 60_000 + 20 * 60_000, null)
+        val look = app.thetahatch.tvhome.ui.VideoLook({ info(it) }, { info(it) }, { _, _ -> null }, { if (it.mtime == 2L) 600.0 else 0.0 }, false)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.setContent {
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            androidx.compose.runtime.SideEffect { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+            CompositionLocalProvider(LocalPalette provides skinPalette("dark", true)) {
+                Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
+                    NasPanes(
+                        Kind.VIDEO, side, side[0].path, eps, FocusAsk(1),
+                        title = { T("🎬  さくひん", size = 26.sp) }, notice = null,
+                        label = { it.name.substringBeforeLast('.') }, sub = { null },
+                        cached = ::picture, cover = ::picture,
+                        onSide = { _, _ -> }, onEnter = { entered += it.path }, onMenu = {},
+                        video = look, heads = mapOf(0 to "シーズン 1", 4 to "シーズン 2"),
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onRoot().captureRoboImage("../docs/screenshots/nas-video-episodes.png")
+        // 見出しのあとの段でも、← の左はしで棚へ戻れる（5 話目＝シーズン 2 の左はし）
+        press(listOf(Key.DirectionDown, Key.Enter))
+        assertEquals(eps[4].path, entered.last())
+    }
 }
+

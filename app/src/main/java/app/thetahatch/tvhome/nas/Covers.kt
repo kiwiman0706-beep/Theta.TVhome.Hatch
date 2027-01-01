@@ -30,6 +30,8 @@ class Covers(private val st: HomeState, private val cache: NasCache) {
     suspend fun get(kind: Kind, e: NasEntry): Bitmap? {
         val key = key(kind, e)
         memory.get(key)?.let { return it }
+        // NAS の _サムネ の thumb.jpg があれば、それを先に（8Tube の動画ファイル）
+        if (kind == Kind.VIDEO && !e.dir) nasThumb(e)?.let { return it }
         return withContext(Dispatchers.IO) {
             cache.thumb(key)?.let { b ->
                 return@withContext if (b.isEmpty()) null else Pictures.decode(b, W, W)?.also { memory.put(key, it) }
@@ -43,6 +45,70 @@ class Covers(private val st: HomeState, private val cache: NasCache) {
             if (bmp != null) cache.putThumb(key, jpeg(bmp))
             else if (src == null || runCatching { st.dsm.list(src.substringBeforeLast('/')) }.isSuccess) cache.putNoThumb(key)
             bmp?.also { memory.put(key, it) }
+        }
+    }
+
+    // ---- NAS の _サムネ（Trick）----
+
+    private val strips = object : LruCache<String, Bitmap>(16 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount / 1024 }
+    private val infos = HashMap<String, Trick.Info?>()
+    private val sheets = Semaphore(1)
+    private val nasReads = Semaphore(3)
+
+    private fun trickDir(e: NasEntry) = Trick.dir(st.root(Kind.VIDEO), e.path)
+
+    /** thumb.jpg（1 枚もの）。無ければ null（覚えて 3 日は見に行かない）。 */
+    private suspend fun nasThumb(e: NasEntry): Bitmap? {
+        val key = "nas|" + key(Kind.VIDEO, e)
+        memory.get(key)?.let { return it }
+        val dir = trickDir(e) ?: return null
+        return withContext(Dispatchers.IO) {
+            cache.thumb(key)?.let { b -> return@withContext if (b.isEmpty()) null else Pictures.decode(b, W, W)?.also { memory.put(key, it) } }
+            val bytes = runCatching { nasReads.withPermit { Trick.get(st.dsm.downloadUrl("$dir/thumb.jpg")) } }.getOrElse { return@withContext null } // 届かない：次にまた
+            val bmp = bytes?.let { Pictures.decode(it, W, W) }
+            if (bmp != null) cache.putThumb(key, bytes) else cache.putNoThumb(key)
+            bmp?.also { memory.put(key, it) }
+        }
+    }
+
+    /** info.json（長さ・コマの並び）。無ければ null。 */
+    suspend fun info(e: NasEntry): Trick.Info? {
+        if (e.dir) return null
+        val key = "info|" + key(Kind.VIDEO, e)
+        synchronized(infos) { if (infos.containsKey(key)) return infos[key] }
+        val dir = trickDir(e) ?: return null
+        val got = withContext(Dispatchers.IO) {
+            val saved = cache.thumb(key)
+            if (saved != null) return@withContext if (saved.isEmpty()) null else Trick.parse(String(saved, Charsets.UTF_8))
+            val bytes = runCatching { nasReads.withPermit { Trick.get(st.dsm.downloadUrl("$dir/info.json")) } }.getOrElse { return@withContext MISSING }
+            val info = bytes?.let { Trick.parse(String(it, Charsets.UTF_8)) }
+            if (info != null) cache.putThumb(key, bytes) else cache.putNoThumb(key)
+            info
+        }
+        if (got === MISSING) return null // 届かない：覚えない
+        synchronized(infos) { infos[key] = got }
+        return got
+    }
+
+    fun infoCached(e: NasEntry): Trick.Info? = synchronized(infos) { infos["info|" + key(Kind.VIDEO, e)] }
+
+    /** コマ送りの 8 コマ（横 1 列）。並べた画像から作って、テレビに覚える。作れなければ null。 */
+    suspend fun strip(e: NasEntry, info: Trick.Info): Bitmap? {
+        val s = info.sheet ?: return null
+        val key = "strip|" + key(Kind.VIDEO, e)
+        strips.get(key)?.let { return it }
+        val dir = trickDir(e) ?: return null
+        return withContext(Dispatchers.IO) {
+            cache.thumb(key)?.let { b ->
+                if (b.isEmpty()) return@withContext null
+                return@withContext android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })?.also { strips.put(key, it) }
+            }
+            if (paused) return@withContext null
+            val picks = Trick.pick(s, info.durationMs)
+            val bmp = runCatching { sheets.withPermit { Trick.strip(s, picks, { n -> st.dsm.downloadUrl("$dir/${s.folder}/$n.jpg") }, java.io.File(st.cacheDirForTrick, "trick")) } }
+                .getOrElse { return@withContext null }
+            if (bmp != null) cache.putThumb(key, jpeg(bmp)) else cache.putNoThumb(key)
+            bmp?.also { strips.put(key, it) }
         }
     }
 
@@ -82,6 +148,7 @@ class Covers(private val st: HomeState, private val cache: NasCache) {
     private fun jpeg(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
 
     companion object {
+        private val MISSING = Trick.Info(-1, null)
         private const val W = 320
         private val NAMES = listOf("poster", "folder", "cover", "thumb", "fanart")
 

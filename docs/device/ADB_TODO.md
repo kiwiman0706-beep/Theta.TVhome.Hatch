@@ -29,6 +29,7 @@
 | 14 | **リカバリー**：`adb reboot recovery` で入れるか、本体のボタンでの入り方 | 職場 | 画面を見る | **利用者が「今やってよい」と言ったときだけ**。出たら何も選ばず再起動を選ぶ | 最悪のときの戻り道 |
 | 15 | **ブラウザと配信アプリの「探す」**：URL を開く先（`resolve-activity -a android.intent.action.VIEW -d https://example.com`）、Netflix・Prime Video・U-NEXT などが `android.intent.action.SEARCH`（`query`）を受けるか | どれでも（R4-SH はブラウザがあるかも） | 配信アプリの画面を見る | `cmd package query-activities -a android.intent.action.SEARCH` で受け口を見て、`am start -a android.intent.action.SEARCH -p <pkg> --es query となりのトトロ` | スマホの「テレビで ひらく」「はいしん」のバッジ |
 | 16 | **カメラの小窓と動画の部品**：録画・配信の再生中に、カメラ（RTSP）の小窓も同時に映るか。重ねて表示の許可（`appops get/set app.thetahatch.tvhome SYSTEM_ALERT_WINDOW`、前の値を控える。docs/ADB.md §5.7） | どれでも | カメラを映して、録画・配信を再生する | `dumpsys media.codec`（または `dumpsys media.player`）で使っている部品、`logcat` の mpv・MediaCodec の行、`top` で CPU | カメラの小窓 |
+| 17 | **NAS の `_サムネ`**：`info.json` の中身（長さ・trickplay の名前と値）、「320 - 10x10」の 1 枚の縦横と最後の 1 枚の行の数。テレビで一覧のコマ送りが動くか、メモリ（`dumpsys meminfo app.thetahatch.tvhome`） | どれでも | えいがの作品を開いて 1 分ながめる | `logcat`、NAS の File Station で info.json を 1 つ開いて控える（NAS には書かない） | えいがの一覧のコマ送り |
 
 ## 済
 

@@ -70,6 +70,7 @@ class HomeState(private val app: TvHomeApp) {
     /** 動画の 1 コマを mpv で（別のプロセス）。取れなければ null。 */
     fun videoFrame(url: String): ByteArray? = FrameProvider.grab(app, url)
     val covers by lazy { Covers(this, nasCache) }
+    val cacheDirForTrick: java.io.File get() = app.cacheDir
     /** クロスバーで選んでいるところ（ほかの画面から戻ったときに同じ場所を出す）。 */
     val barCat = androidx.compose.runtime.mutableIntStateOf(1)
     val barPos = androidx.compose.runtime.mutableStateMapOf<String, Int>()
